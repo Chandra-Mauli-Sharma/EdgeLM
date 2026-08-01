@@ -525,6 +525,7 @@ class EdgeLMService : Service() {
             permissions = { op, body -> edgePermissions(op, body) },
             activate = { model -> edgeActivate(model) },
             downloads = { edgeDownloads() },
+            device = { edgeDevice() },
         ).also { server ->
             runCatching { server.start(fi.iki.elonen.NanoHTTPD.SOCKET_READ_TIMEOUT, false) }
                 .onSuccess { Log.i(TAG, "HTTP shim on http://127.0.0.1:$HTTP_PORT/v1") }
@@ -611,6 +612,43 @@ class EdgeLMService : Service() {
         }
         org.json.JSONObject().put("downloads", arr).toString()
     } catch (t: Throwable) { errJson(t.message ?: "downloads error") }
+
+    /**
+     * Device + accelerator snapshot for the Hub Monitor (Phase 3 groundwork). Reports the SoC,
+     * RAM, cores, and which accelerators could plausibly run inference. CPU is always real; GPU
+     * (LiteRT) and NPU (QNN/NNAPI) are reported as *candidates* with an honest availability note —
+     * a true verdict needs the accelerated runtime to actually initialise on-device.
+     */
+    private fun edgeDevice(): String = try {
+        val dp = DeviceProfile.current()
+        val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+        val mi = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        val totalRamMb = (mi.totalMem / (1024 * 1024)).toInt()
+        val availRamMb = (mi.availMem / (1024 * 1024)).toInt()
+
+        val accel = JSONArray()
+        accel.put(JSONObject().put("name", "CPU").put("backend", "llama.cpp (ggml)")
+            .put("status", "active").put("note", "arm64 NEON/i8mm; the shipping inference path"))
+        accel.put(JSONObject().put("name", "GPU").put("backend", "LiteRT (OpenCL)")
+            .put("status", if (dp.likelyLiteRtGpuCapable) "candidate" else "unlikely")
+            .put("note", if (dp.likelyLiteRtGpuCapable) "Adreno GPU — LiteRT-GPU tends to work; needs on-device verdict"
+                         else "non-Adreno GPU — LiteRT-GPU commonly fails to build"))
+        accel.put(JSONObject().put("name", "NPU").put("backend", "QNN / NNAPI (Hexagon)")
+            .put("status", if (dp.likelyNpuCapable) "candidate" else "unlikely")
+            .put("note", if (dp.likelyNpuCapable) "SoC likely has an NPU — QNN delegate integration pending (see PHASE3-NPU.md)"
+                         else "no known NPU delegate path for this SoC"))
+
+        JSONObject()
+            .put("soc_manufacturer", dp.socManufacturer.ifBlank { "unknown" })
+            .put("soc_model", dp.socModel.ifBlank { "unknown" })
+            .put("cpu_cores", Runtime.getRuntime().availableProcessors())
+            .put("abis", JSONArray(android.os.Build.SUPPORTED_ABIS?.toList() ?: emptyList<String>()))
+            .put("total_ram_mb", totalRamMb)
+            .put("avail_ram_mb", availRamMb)
+            .put("low_ram", mi.lowMemory)
+            .put("accelerators", accel)
+            .toString()
+    } catch (t: Throwable) { errJson(t.message ?: "device error") }
 
     // ---- Embeddings (Phase 2) -------------------------------------------------
 

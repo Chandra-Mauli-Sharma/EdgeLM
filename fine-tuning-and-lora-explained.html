@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fine-tuning &amp; LoRA — A Beginner's Deep Dive</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0E10; --card:#14181B; --card2:#1E262B;
+    --ink:#F5F7F6; --muted:#B9C4C9; --line:#252D33;
+    --accent:#2DE3FF; --accent2:#9BFF3C; --warn:#F5D76E;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.65; font-size:17px;}
+  .wrap{max-width:860px; margin:0 auto; padding:32px 22px 90px}
+  header.hero{padding:38px 30px; border-radius:var(--radius);
+    background:linear-gradient(120deg,rgba(155,255,60,.10),rgba(45,227,255,.08)); border:1px solid var(--line); margin-bottom:26px;}
+  header.hero .kicker{color:var(--accent2); font-family:'JetBrains Mono',ui-monospace,monospace; font-weight:700; letter-spacing:.12em; text-transform:uppercase; font-size:12.5px}
+  header.hero h1{margin:.25em 0 .3em; font-size:33px; line-height:1.2}
+  header.hero p{margin:0; color:var(--muted); font-size:17px}
+  .backlink{display:inline-block; margin-bottom:20px; font-size:14px; color:var(--muted)}
+  h2{font-size:24px; margin:44px 0 12px; scroll-margin-top:20px}
+  h2 .num{color:var(--accent); font-variant-numeric:tabular-nums}
+  h3{font-size:19px; margin:26px 0 8px; color:#fff}
+  p{margin:12px 0}
+  a{color:var(--accent); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .muted{color:var(--muted)}
+  .toc{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:20px 24px; margin-bottom:10px;}
+  .toc h4{margin:0 0 10px; font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted)}
+  .toc ol{margin:0; padding-left:20px}
+  .toc li{margin:6px 0}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:22px 24px; margin:18px 0;}
+  .analogy{border-left:4px solid var(--accent2); background:var(--card2); padding:14px 18px; border-radius:0 10px 10px 0; margin:16px 0;}
+  .analogy b{color:var(--accent2)}
+  .keyrule{border-left:4px solid var(--warn); background:#241f14; padding:14px 18px; border-radius:0 10px 10px 0; margin:16px 0;}
+  .keyrule b{color:var(--warn)}
+  .edge{border-left:4px solid var(--accent); background:#0E1214; padding:12px 18px; border-radius:0 10px 10px 0; margin:16px 0; font-size:15.5px;}
+  .edge b{color:var(--accent)}
+  .term{color:#fff; font-weight:700; border-bottom:1px dotted var(--muted)}
+  code{background:#0B0E10; border:1px solid var(--line); padding:1px 7px; border-radius:6px; font-size:14.5px; color:var(--accent2)}
+  .glossary dt{font-weight:700; color:#fff; margin-top:14px}
+  .glossary dd{margin:2px 0 0; color:var(--muted)}
+  .pill{display:inline-block; font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:#1E262B; color:var(--accent); margin-bottom:8px}
+  hr{border:none; border-top:1px solid var(--line); margin:40px 0}
+  footer{color:var(--muted); font-size:14px; text-align:center; margin-top:40px}
+  .steps{counter-reset:s; padding:0; list-style:none; margin:14px 0}
+  .steps li{position:relative; padding:8px 0 8px 40px; border-bottom:1px solid var(--line)}
+  .steps li:last-child{border-bottom:none}
+  .steps li::before{counter-increment:s; content:counter(s); position:absolute; left:0; top:8px; width:26px; height:26px; border-radius:50%;
+    background:var(--accent); color:#0B0E10; font-weight:800; font-size:14px; display:flex; align-items:center; justify-content:center;}
+  figure.fig{margin:18px 0; background:var(--card2); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px}
+  figure.fig svg{display:block; width:100%; height:auto}
+  figure.fig figcaption{margin-top:8px; font-size:13.5px; color:var(--muted); text-align:center}
+  .svg-label{font:600 13px -apple-system,"Segoe UI",Roboto,sans-serif; fill:#F5F7F6}
+  .svg-sub{font:500 11px -apple-system,"Segoe UI",Roboto,sans-serif; fill:#B9C4C9}
+  .svg-big{font:700 15px -apple-system,"Segoe UI",Roboto,sans-serif; fill:#F5F7F6}
+  table.cmp{width:100%; border-collapse:collapse; margin:16px 0; font-size:15px}
+  table.cmp th,table.cmp td{border:1px solid var(--line); padding:10px 12px; text-align:left; vertical-align:top}
+  table.cmp th{background:var(--card2); color:#fff}
+  table.cmp td:first-child{color:#fff; font-weight:600; white-space:nowrap}
+  .quiz{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:8px 24px 24px}
+  .q{padding:18px 0; border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q p.qtext{font-weight:700; color:#fff; margin:0 0 12px}
+  .q .opt{display:block; width:100%; text-align:left; margin:7px 0; padding:11px 15px; border-radius:10px;
+    background:var(--card2); border:1px solid var(--line); color:var(--ink); font-size:15.5px; cursor:pointer; transition:.15s}
+  .q .opt:hover{border-color:var(--accent)}
+  .q .opt.correct{background:#14301f; border-color:var(--accent2); color:#c9ffe9}
+  .q .opt.wrong{background:#331717; border-color:#ff8a8a; color:#ffd6d6}
+  .q .opt:disabled{cursor:default}
+  .q .explain{margin:10px 0 0; font-size:14px; color:var(--muted); display:none}
+  .q .explain.show{display:block}
+  .q .explain b{color:var(--accent2)}
+  #scorebar{margin-top:20px; padding:14px 18px; border-radius:10px; background:var(--card2); border:1px solid var(--line); font-weight:700; text-align:center; font-size:17px}
+  #scorebar span{color:var(--accent2)}
+  .resetbtn{margin-top:14px; padding:9px 18px; border-radius:9px; background:var(--accent); color:#0B0E10; border:none; font-weight:700; cursor:pointer; font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <a class="backlink" href="learn.html">↰ Learning hub</a> &nbsp;·&nbsp; <a class="backlink" href="embeddings-explained.html">← Back to "Embeddings"</a>
+
+  <header class="hero">
+    <div class="kicker">Beginner deep dive · guide 4 of the set</div>
+    <h1>Fine-tuning &amp; LoRA</h1>
+    <p>How you take a general model and make it <em>yours</em> — specialized for your task, your tone, your domain — without needing a data center. And why the clever shortcut called LoRA changed everything.</p>
+  </header>
+
+  <nav class="toc">
+    <h4>What's inside</h4>
+    <ol>
+      <li><a href="#why">Why fine-tune at all?</a></li>
+      <li><a href="#three">Three ways to steer a model</a></li>
+      <li><a href="#what">What fine-tuning actually does</a></li>
+      <li><a href="#cost">The problem: full fine-tuning is expensive</a></li>
+      <li><a href="#lora">LoRA: train a tiny add-on instead</a></li>
+      <li><a href="#howlora">How LoRA works, simply</a></li>
+      <li><a href="#qlora">QLoRA: LoRA meets quantization</a></li>
+      <li><a href="#choose">When to prompt, RAG, or fine-tune</a></li>
+      <li><a href="#edge">Swappable adapters on the edge</a></li>
+      <li><a href="#quiz">Test yourself</a></li>
+      <li><a href="#glossary">Mini-glossary</a></li>
+    </ol>
+  </nav>
+
+  <!-- WHY -->
+  <h2 id="why"><span class="num">0.</span> Why fine-tune at all?</h2>
+  <p>A base model like Llama or Gemma is a generalist — it knows a bit about everything but nothing about <em>your</em> specifics: your product's support style, your legal templates, your company's tone of voice. <span class="term">Fine-tuning</span> is how you specialize a general model by training it a little more on examples of what you want.</p>
+  <p>The result is a model that reliably answers in the right format, uses your terminology, and behaves consistently — without you having to explain it all in every prompt.</p>
+
+  <!-- THREE -->
+  <h2 id="three"><span class="num">1.</span> Three ways to steer a model</h2>
+  <p>Before fine-tuning, know it's one of three tools — and often the last one you should reach for. They stack from cheapest to most involved:</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A spectrum from prompting (easiest) to RAG to fine-tuning (most involved)">
+      <rect x="20" y="40" width="180" height="46" rx="9" fill="#0E1214" stroke="#9BFF3C"/><text x="110" y="60" text-anchor="middle" class="svg-label">Prompting</text><text x="110" y="77" text-anchor="middle" class="svg-sub">just ask well</text>
+      <rect x="230" y="40" width="180" height="46" rx="9" fill="#0E1214" stroke="#2DE3FF"/><text x="320" y="60" text-anchor="middle" class="svg-label">RAG</text><text x="320" y="77" text-anchor="middle" class="svg-sub">give it your docs</text>
+      <rect x="440" y="40" width="180" height="46" rx="9" fill="#0E1214" stroke="#F5D76E"/><text x="530" y="60" text-anchor="middle" class="svg-label">Fine-tuning</text><text x="530" y="77" text-anchor="middle" class="svg-sub">change the model</text>
+      <text x="20" y="28" class="svg-sub">cheapest / fastest →→→ most powerful / most effort</text>
+    </svg>
+    <figcaption>Try prompting first, RAG for knowledge, fine-tuning for behavior. They combine well too.</figcaption>
+  </figure>
+  <p><b>Prompting</b> = just wording your request well (and giving examples in the prompt). <b>RAG</b> (from the embeddings guide) = feeding the model the right documents so it has the <em>knowledge</em>. <b>Fine-tuning</b> = actually changing the model's weights so it learns a <em>skill or style</em>. We'll compare when to use which in section 7.</p>
+
+  <!-- WHAT -->
+  <h2 id="what"><span class="num">2.</span> What fine-tuning actually does</h2>
+  <p>Remember the weights — the billions of numbers that are the model's knowledge. Training set them in the first place. Fine-tuning <b>continues that training</b>, but gently, on a small set of your own examples (say, hundreds or thousands of ideal question-and-answer pairs).</p>
+  <p>The model nudges its weights just enough to absorb the pattern in your examples, while keeping everything it already knew.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 130" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A general base model plus your examples becomes a specialized model">
+      <rect x="16" y="42" width="150" height="46" rx="10" fill="#0E1214" stroke="#252D33"/><text x="91" y="62" text-anchor="middle" class="svg-label">general model</text><text x="91" y="79" text-anchor="middle" class="svg-sub">knows a bit of everything</text>
+      <text x="180" y="70" class="svg-big">+</text>
+      <rect x="206" y="42" width="150" height="46" rx="10" fill="#0E1214" stroke="#F5D76E"/><text x="281" y="62" text-anchor="middle" class="svg-label">your examples</text><text x="281" y="79" text-anchor="middle" class="svg-sub">100s–1000s of pairs</text>
+      <path d="M366 65 L408 65" stroke="#9BFF3C" stroke-width="2" marker-end="url(#ft)"/>
+      <defs><marker id="ft" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#9BFF3C"/></marker></defs>
+      <rect x="410" y="42" width="214" height="46" rx="10" fill="#0E1214" stroke="#9BFF3C"/><text x="517" y="62" text-anchor="middle" class="svg-label">specialized model</text><text x="517" y="79" text-anchor="middle" class="svg-sub">your tone, format, skill</text>
+    </svg>
+    <figcaption>Fine-tuning gently continues training on your examples, turning a generalist into your specialist.</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy:</b> Hiring an experienced generalist, then giving them a week of on-the-job training in your specific workflow. You're not re-teaching them to read — just adapting a capable person to your way of doing things.</div>
+
+  <!-- COST -->
+  <h2 id="cost"><span class="num">3.</span> The problem: full fine-tuning is expensive</h2>
+  <p><span class="term">Full fine-tuning</span> means updating <em>all</em> of the model's weights. For a multi-billion-parameter model that's brutal:</p>
+  <ul class="steps">
+    <li><b>Memory:</b> training needs several times more memory than just running the model — often far more than one GPU has.</li>
+    <li><b>Storage:</b> every fine-tuned copy is a full-size model (gigabytes). Ten specialized versions = ten giant files.</li>
+    <li><b>Cost &amp; time:</b> lots of expensive compute for each run.</li>
+  </ul>
+  <p>This put fine-tuning out of reach for most people — until a shortcut arrived.</p>
+
+  <!-- LORA -->
+  <h2 id="lora"><span class="num">4.</span> LoRA: train a tiny add-on instead</h2>
+  <span class="pill">The key idea</span>
+  <p><span class="term">LoRA</span> (Low-Rank Adaptation) is a wonderfully simple insight: <b>don't touch the giant model at all.</b> Freeze every original weight. Instead, add a tiny set of <em>new</em> weights alongside it, and train only those.</p>
+  <p>Those add-on weights (called an <span class="term">adapter</span>) are typically well under 1% of the model's size. You get most of the benefit of full fine-tuning for a fraction of the memory, storage, and cost.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Full fine-tuning updates the whole model; LoRA freezes it and trains a tiny adapter">
+      <text x="150" y="24" text-anchor="middle" class="svg-sub">Full fine-tuning</text>
+      <rect x="60" y="35" width="180" height="80" rx="10" fill="#331717" stroke="#ff8a8a"/><text x="150" y="72" text-anchor="middle" class="svg-label">ALL weights</text><text x="150" y="92" text-anchor="middle" class="svg-sub">retrained · huge</text>
+      <text x="490" y="24" text-anchor="middle" class="svg-sub">LoRA</text>
+      <rect x="380" y="35" width="180" height="80" rx="10" fill="#0E1214" stroke="#252D33"/><text x="470" y="70" text-anchor="middle" class="svg-label">frozen model</text><text x="470" y="90" text-anchor="middle" class="svg-sub">unchanged</text>
+      <rect x="560" y="55" width="46" height="40" rx="8" fill="#14301f" stroke="#9BFF3C"/><text x="583" y="79" text-anchor="middle" class="svg-sub">adapter</text>
+    </svg>
+    <figcaption>LoRA leaves the big model untouched and trains only a small green adapter beside it.</figcaption>
+  </figure>
+
+  <!-- HOW LORA -->
+  <h2 id="howlora"><span class="num">5.</span> How LoRA works, simply</h2>
+  <p>A model's big weight blocks are grids of numbers (matrices). Fully retraining one means changing every cell. LoRA's trick: instead of learning a big grid of <em>changes</em>, it learns two <b>much skinnier</b> grids that multiply together to approximate that change.</p>
+  <p>A "1000 × 1000" change would be a million numbers. But two skinny grids of "1000 × 8" and "8 × 1000" are only about 16,000 numbers — yet multiplied together they cover the same shape. That "8" is the <span class="term">rank</span>: small rank = tiny adapter, slightly less expressive; larger rank = bigger adapter, more capacity.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A large weight is frozen; two small matrices A and B are trained and added to it">
+      <rect x="40" y="45" width="90" height="70" rx="8" fill="#0E1214" stroke="#252D33"/><text x="85" y="78" text-anchor="middle" class="svg-sub">frozen</text><text x="85" y="95" text-anchor="middle" class="svg-label">big W</text>
+      <text x="150" y="86" class="svg-big">+</text>
+      <rect x="180" y="55" width="34" height="50" rx="6" fill="#14301f" stroke="#9BFF3C"/><text x="197" y="84" text-anchor="middle" class="svg-sub">A</text>
+      <text x="222" y="86" class="svg-big">×</text>
+      <rect x="245" y="68" width="70" height="24" rx="6" fill="#14301f" stroke="#9BFF3C"/><text x="280" y="85" text-anchor="middle" class="svg-sub">B</text>
+      <text x="335" y="86" class="svg-big">=</text>
+      <rect x="365" y="45" width="90" height="70" rx="8" fill="#1E262B" stroke="#2DE3FF"/><text x="410" y="78" text-anchor="middle" class="svg-sub">adapted</text><text x="410" y="95" text-anchor="middle" class="svg-label">behavior</text>
+      <text x="480" y="76" class="svg-sub">only A &amp; B</text><text x="480" y="94" class="svg-sub">are trained</text>
+    </svg>
+    <figcaption>Two skinny trainable matrices (A, B) add a small correction to the frozen weight W.</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy:</b> Instead of rewriting a 500-page manual, you clip in a few sticky-note corrections. Tiny, cheap to make, easy to swap out — and the original book is untouched.</div>
+  <p><b>Two lovely side-effects:</b> an adapter is a small file (a few megabytes), and because the base model is untouched, you can keep <em>many</em> adapters and swap them in and out — one for legal tone, one for coding, one for customer support — all sharing the same base model.</p>
+
+  <!-- QLORA -->
+  <h2 id="qlora"><span class="num">6.</span> QLoRA: LoRA meets quantization</h2>
+  <p>Remember <span class="term">quantization</span> from the first guide (storing weights in 4 bits to shrink them)? <span class="term">QLoRA</span> combines the two ideas: quantize the frozen base model down to 4 bits <em>and</em> train a LoRA adapter on top.</p>
+  <p>Now even the frozen base barely uses memory, so you can fine-tune surprisingly large models on a single ordinary GPU. Quantization shrinks the base; LoRA shrinks the training. Together they made custom models genuinely accessible.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 140" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="QLoRA equals a 4-bit quantized frozen base plus a small trainable LoRA adapter">
+      <rect x="20" y="46" width="200" height="52" rx="10" fill="#0E1214" stroke="#252D33"/><text x="120" y="68" text-anchor="middle" class="svg-label">base model → 4-bit</text><text x="120" y="86" text-anchor="middle" class="svg-sub">frozen · tiny memory</text>
+      <text x="232" y="80" class="svg-big">+</text>
+      <rect x="258" y="52" width="120" height="40" rx="9" fill="#14301f" stroke="#9BFF3C"/><text x="318" y="77" text-anchor="middle" class="svg-label">LoRA adapter</text>
+      <text x="392" y="80" class="svg-big">=</text>
+      <rect x="418" y="46" width="200" height="52" rx="10" fill="#0E1214" stroke="#2DE3FF"/><text x="518" y="68" text-anchor="middle" class="svg-label">QLoRA</text><text x="518" y="86" text-anchor="middle" class="svg-sub">fine-tune big models, 1 GPU</text>
+      <text x="120" y="122" text-anchor="middle" class="svg-sub" fill="#B9C4C9">quantization (guide 1)</text>
+      <text x="318" y="122" text-anchor="middle" class="svg-sub" fill="#9BFF3C">LoRA (this guide)</text>
+    </svg>
+    <figcaption>QLoRA = the quantization trick stacked on the LoRA trick — two shrink-tricks combined.</figcaption>
+  </figure>
+  <div class="edge"><b>Connects two guides:</b> QLoRA is literally the quantization trick (guide 1) plus the LoRA trick (this guide), stacked. A nice example of how these ideas compose.</div>
+
+  <!-- CHOOSE -->
+  <h2 id="choose"><span class="num">7.</span> When to prompt, RAG, or fine-tune</h2>
+  <p>A quick decision guide — these are complements, not rivals, and you'll often combine them:</p>
+  <table class="cmp">
+    <tr><th>Approach</th><th>Best for</th><th>Watch out</th></tr>
+    <tr><td>Prompting</td><td>Quick tasks; trying things out; when a clear instruction or a few examples is enough.</td><td>Long prompts get costly; behavior can be inconsistent.</td></tr>
+    <tr><td>RAG</td><td>Giving the model <b>knowledge</b> — private, large, or frequently-changing facts and documents.</td><td>Doesn't change the model's <i>style</i> or skills; needs a retrieval setup.</td></tr>
+    <tr><td>Fine-tuning / LoRA</td><td>Teaching a <b>skill, format, or tone</b> you need reliably and repeatedly.</td><td>Needs good example data; not the way to add fast-changing facts (use RAG for those).</td></tr>
+  </table>
+  <div class="keyrule"><b>Rule of thumb:</b> need <i>facts</i>? Reach for RAG. Need a consistent <i>behavior or style</i>? Fine-tune. Just experimenting? Prompt. Many real systems use all three at once.</div>
+
+  <!-- EDGE -->
+  <h2 id="edge"><span class="num">8.</span> Swappable adapters on the edge</h2>
+  <p>LoRA is a natural fit for edge devices. Because adapters are tiny and the base model is shared, a phone can keep <b>one base model in memory</b> and swap small adapters to change its personality or specialty — cheaply, instantly, and offline.</p>
+  <div class="edge"><b>EdgeLM tie-in:</b> this pairs perfectly with the shared-model idea from guide 1 — one base model mapped once in RAM, with a handful of small adapters giving different apps their own specialized behavior, no extra full models needed.</div>
+
+  <hr>
+
+  <!-- QUIZ -->
+  <h2 id="quiz"><span class="num">9.</span> Test yourself</h2>
+  <p class="muted">Pick an answer and it'll explain why. Score updates as you go.</p>
+  <div class="quiz" id="quiz">
+    <div class="q" data-correct="1">
+      <p class="qtext">1. What does fine-tuning do to a model?</p>
+      <button class="opt">Connects it to the internet</button>
+      <button class="opt">Continues its training on your examples to specialize it</button>
+      <button class="opt">Makes the model file smaller</button>
+      <p class="explain"><b>Specializes it.</b> Fine-tuning nudges the weights to learn your task, style, or format.</p>
+    </div>
+    <div class="q" data-correct="2">
+      <p class="qtext">2. Why is <em>full</em> fine-tuning expensive?</p>
+      <button class="opt">It deletes the original model</button>
+      <button class="opt">It requires an internet connection</button>
+      <button class="opt">It updates all billions of weights — huge memory, storage, and compute</button>
+      <p class="explain"><b>All the weights.</b> Each fine-tuned copy is a full-size model, and training needs lots of memory.</p>
+    </div>
+    <div class="q" data-correct="0">
+      <p class="qtext">3. What is LoRA's core trick?</p>
+      <button class="opt">Freeze the model and train a tiny add-on adapter instead</button>
+      <button class="opt">Retrain every weight twice</button>
+      <button class="opt">Run the model in the cloud</button>
+      <p class="explain"><b>Freeze + tiny adapter.</b> The big model is untouched; only a small set of new weights is trained.</p>
+    </div>
+    <div class="q" data-correct="1">
+      <p class="qtext">4. Roughly how big is a LoRA adapter compared to the model?</p>
+      <button class="opt">About the same size</button>
+      <button class="opt">Well under 1% of the model</button>
+      <button class="opt">Ten times bigger</button>
+      <p class="explain"><b>Under 1%.</b> That's why adapters are small files you can store and swap easily.</p>
+    </div>
+    <div class="q" data-correct="2">
+      <p class="qtext">5. What does QLoRA add to LoRA?</p>
+      <button class="opt">It sends training to the cloud</button>
+      <button class="opt">It makes adapters bigger</button>
+      <button class="opt">It quantizes the frozen base to 4 bits, so even large models fit on one GPU</button>
+      <p class="explain"><b>Quantized base + LoRA.</b> Combining the two shrink-tricks makes fine-tuning big models accessible.</p>
+    </div>
+    <div class="q" data-correct="0">
+      <p class="qtext">6. You need the model to answer using constantly-changing internal docs. Best tool?</p>
+      <button class="opt">RAG</button>
+      <button class="opt">Fine-tuning</button>
+      <button class="opt">Making the prompt shorter</button>
+      <p class="explain"><b>RAG.</b> For fast-changing <i>facts</i>, retrieval is better; fine-tuning is for <i>skills and style</i>.</p>
+    </div>
+    <div class="q" data-correct="1">
+      <p class="qtext">7. Why do LoRA adapters suit edge devices so well?</p>
+      <button class="opt">They need a data center to run</button>
+      <button class="opt">They're tiny and swappable, so one shared base model can take on many roles</button>
+      <button class="opt">They make the base model bigger in RAM</button>
+      <p class="explain"><b>Tiny &amp; swappable.</b> Keep one base in memory and swap small adapters for different specialties — offline.</p>
+    </div>
+    <div id="scorebar">Score: <span id="score">0</span> / 7</div>
+    <button class="resetbtn" id="reset">Reset quiz</button>
+  </div>
+
+  <hr>
+
+  <!-- GLOSSARY -->
+  <h2 id="glossary">Mini-glossary</h2>
+  <dl class="glossary">
+    <dt>Fine-tuning</dt><dd>Continuing a model's training on your own examples to specialize it.</dd>
+    <dt>Full fine-tuning</dt><dd>Updating all of a model's weights — powerful but memory-, storage-, and compute-heavy.</dd>
+    <dt>LoRA</dt><dd>Low-Rank Adaptation: freeze the model and train a tiny add-on adapter instead.</dd>
+    <dt>Adapter</dt><dd>The small set of trained LoRA weights; a few megabytes, easy to store and swap.</dd>
+    <dt>Rank</dt><dd>How "thick" the LoRA add-on is — small rank = tinier adapter, larger rank = more capacity.</dd>
+    <dt>QLoRA</dt><dd>LoRA on a quantized (4-bit) base model, letting large models be fine-tuned on one GPU.</dd>
+    <dt>Prompting</dt><dd>Steering a model just by how you word the request (and examples you include).</dd>
+    <dt>RAG</dt><dd>Retrieval-Augmented Generation: fetch relevant documents and let the model answer with them (guide 3).</dd>
+  </dl>
+
+  <p class="muted" style="margin-top:22px"><b>→ Next up:</b> <a href="training-explained.html">How Training Actually Works</a> — where all these weights come from in the first place.</p>
+
+  <footer>
+    Guide 4 · companion to the Edge-LLM, Attention, and Embeddings guides · made for the EdgeLM project
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  var answered = {};
+  function refreshScore(){
+    var n = Object.values(answered).filter(Boolean).length;
+    document.getElementById('score').textContent = n;
+    if(n === 7){ document.getElementById('scorebar').innerHTML = 'Perfect — <span>7 / 7</span>. You can make a model your own now. 🎉'; }
+  }
+  document.querySelectorAll('#quiz .q').forEach(function(q, qi){
+    var correct = parseInt(q.getAttribute('data-correct'), 10);
+    var opts = q.querySelectorAll('.opt');
+    var explain = q.querySelector('.explain');
+    opts.forEach(function(opt, i){
+      opt.addEventListener('click', function(){
+        if(q.dataset.done) return;
+        q.dataset.done = '1';
+        opts.forEach(function(o){ o.disabled = true; });
+        if(i === correct){ opt.classList.add('correct'); answered[qi] = true; }
+        else { opt.classList.add('wrong'); opts[correct].classList.add('correct'); answered[qi] = false; }
+        explain.classList.add('show');
+        refreshScore();
+      });
+    });
+  });
+  document.getElementById('reset').addEventListener('click', function(){
+    answered = {};
+    document.querySelectorAll('#quiz .q').forEach(function(q){
+      delete q.dataset.done;
+      q.querySelectorAll('.opt').forEach(function(o){ o.disabled = false; o.classList.remove('correct','wrong'); });
+      q.querySelector('.explain').classList.remove('show');
+    });
+    document.getElementById('scorebar').innerHTML = 'Score: <span id="score">0</span> / 7';
+  });
+})();
+</script>
+</body>
+</html>

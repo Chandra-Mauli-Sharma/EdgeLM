@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Learn AI, from Scratch — EdgeLM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* Exact tokens from the EdgeLM brand book */
+    --obsidian:#0B0E10; --carbon:#14181B; --slate:#1E262B; --card:#14181B;
+    --line:#252D33; --line2:#33413f;
+    --signal:#9BFF3C; --signal-deep:#7CEB1E; --volt:#2DE3FF;
+    --mist:#F5F7F6; --fog:#B9C4C9; --steel:#7C8A93; --gold:#F5D76E;
+    --radius:16px;
+    --sans:'Inter',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    --mono:'JetBrains Mono','SF Mono',ui-monospace,'Cascadia Code',Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:var(--line2) var(--obsidian)}
+  ::-webkit-scrollbar{width:12px;height:12px}
+  ::-webkit-scrollbar-track{background:var(--obsidian)}
+  ::-webkit-scrollbar-thumb{background:var(--line2);border-radius:10px;border:3px solid var(--obsidian)}
+  body{background:var(--obsidian);color:var(--mist);font-family:var(--sans);line-height:1.65;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:920px;margin:0 auto;padding:0 24px}
+  .grad{background:linear-gradient(120deg,var(--signal),var(--volt));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+  /* top bar */
+  nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(12px);background:rgba(11,14,16,.72);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;gap:20px;height:64px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.5px}
+  .logo svg{width:30px;height:30px}
+  nav .links{margin-left:auto;display:flex;align-items:center;gap:24px}
+  nav .links a{color:var(--fog);font-size:14.5px}
+  nav .links a:hover{color:var(--mist)}
+
+  /* hero */
+  header{position:relative;padding:80px 0 40px;overflow:hidden}
+  header::before{content:"";position:absolute;top:-260px;left:-160px;width:760px;height:760px;
+    background:radial-gradient(circle,rgba(155,255,60,.14),transparent 62%);pointer-events:none}
+  .eyebrow{display:inline-block;font-family:var(--mono);font-size:12px;letter-spacing:2px;text-transform:uppercase;
+    color:var(--signal);border:1px solid var(--line2);background:var(--carbon);border-radius:999px;padding:6px 14px;margin-bottom:22px}
+  h1{font-size:clamp(34px,5.5vw,56px);font-weight:800;letter-spacing:-2px;line-height:1.05}
+  .sub{color:var(--fog);font-size:18px;margin:20px 0 0;max-width:620px}
+
+  .path{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 22px;margin:30px 0 6px;font-size:15px;color:var(--fog)}
+  .path b{color:var(--mist)}
+  .kicker{font-family:var(--mono);font-size:12.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--volt);margin:36px 0 4px}
+
+  a.cardlink{display:block}
+  .lesson{background:var(--card);border:1px solid var(--line);border-radius:18px;
+    padding:22px 24px 22px 30px;margin:16px 0;transition:.18s;position:relative;overflow:hidden}
+  a.cardlink:hover .lesson{border-color:var(--line2);transform:translateY(-3px)}
+  .lesson .stripe{position:absolute;left:0;top:0;bottom:0;width:5px}
+  .lesson .row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .lesson .badge{width:36px;height:36px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-weight:700;font-size:16px;color:var(--obsidian);flex-shrink:0}
+  .lesson h3{margin:0;font-size:20px;font-weight:700;color:var(--mist)}
+  .lesson .meta{font-family:var(--mono);color:var(--steel);font-size:12px;margin-left:auto;text-transform:uppercase;letter-spacing:1px}
+  .lesson p{margin:12px 0 0;color:var(--fog);font-size:15px}
+  .lesson .tags{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+  .tag{font-family:var(--mono);font-size:11.5px;padding:4px 10px;border-radius:999px;background:var(--slate);color:var(--fog);border:1px solid var(--line)}
+  .go{font-family:var(--mono);color:var(--signal);font-weight:600;font-size:13.5px;margin-top:14px;display:inline-block}
+
+  .band{background:linear-gradient(120deg,rgba(155,255,60,.10),rgba(45,227,255,.08));
+    border:1px solid var(--line2);border-radius:20px;padding:28px 30px;margin:34px 0;color:var(--fog);font-size:15px}
+  .band b{color:var(--mist)}
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:36px 0;color:var(--steel);font-size:14px;text-align:center}
+  footer a{color:var(--fog)} footer a:hover{color:var(--mist)}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="logo" href="index.html">
+      <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="matcha" x1="80" y1="80" x2="440" y2="470" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#D4FF6E"/><stop offset=".6" stop-color="#7CEB1E"/><stop offset="1" stop-color="#2DE3FF"/>
+          </linearGradient>
+          <radialGradient id="gloss" cx="0.34" cy="0.28" r="0.5">
+            <stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <path d="M256,80 C356,80 432,150 432,244 C432,300 404,340 404,372 C404,404 380,432 352,432 C330,432 320,414 300,414 C280,414 276,452 256,452 C236,452 232,414 212,414 C192,414 182,432 160,432 C132,432 108,404 108,372 C108,340 80,300 80,244 C80,150 156,80 256,80 Z" fill="url(#matcha)"/>
+        <ellipse cx="196" cy="176" rx="104" ry="60" fill="url(#gloss)"/><circle cx="330" cy="250" r="22" fill="#0B0E10"/>
+      </svg>
+      <span>Edge<span class="grad">LM</span></span>
+    </a>
+    <div class="links">
+      <a href="index.html">← Back to site</a>
+      <a href="edge-llm-explained.html">Start guide 1</a>
+    </div>
+  </div>
+</nav>
+
+<header>
+  <div class="wrap">
+    <div class="eyebrow">A beginner's learning hub</div>
+    <h1>Learn AI, <span class="grad">from scratch</span></h1>
+    <p class="sub">Six guides that take you from "I have no idea how this works" to the real engineering frontier of on-device AI. The first five need no prior AI or math; the last is the advanced deep end.</p>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="path">
+    <b>Suggested path:</b> Edge LLMs → Attention &amp; Transformers → Embeddings → Fine-tuning &amp; LoRA → How Training Works → Advanced Edge Internals. Each is self-contained, has diagrams, and ends with a quick quiz. Roughly 15–20 min each.
+  </div>
+
+  <div class="kicker">The guides</div>
+
+  <a class="cardlink" href="edge-llm-explained.html">
+    <div class="lesson">
+      <div class="stripe" style="background:var(--signal)"></div>
+      <div class="row">
+        <span class="badge" style="background:var(--signal)">1</span>
+        <h3>How a Language Model Runs on a Phone</h3>
+        <span class="meta">start here</span>
+      </div>
+      <p>The absolute basics (models, tokens, weights), what "edge" means, the one golden rule of speed, then the tricks that make it possible: quantization, the KV cache, hardware backends, speculative decoding, memory-sharing, and serving.</p>
+      <div class="tags"><span class="tag">tokens &amp; weights</span><span class="tag">quantization</span><span class="tag">KV cache</span><span class="tag">CPU / GPU / NPU</span></div>
+      <span class="go">Open guide 1 →</span>
+    </div>
+  </a>
+
+  <a class="cardlink" href="attention-and-transformers-explained.html">
+    <div class="lesson">
+      <div class="stripe" style="background:var(--volt)"></div>
+      <div class="row">
+        <span class="badge" style="background:var(--volt)">2</span>
+        <h3>Attention &amp; the Transformer</h3>
+        <span class="meta">the core engine</span>
+      </div>
+      <p>Opens up the mechanism behind every LLM: how words become vectors, how attention lets each word look at the others (Query, Key, Value), multi-head attention, word order, the full Transformer block, and how the next word is chosen.</p>
+      <div class="tags"><span class="tag">embeddings</span><span class="tag">Q / K / V</span><span class="tag">self-attention</span><span class="tag">Transformer block</span></div>
+      <span class="go">Open guide 2 →</span>
+    </div>
+  </a>
+
+  <a class="cardlink" href="embeddings-explained.html">
+    <div class="lesson">
+      <div class="stripe" style="background:var(--gold)"></div>
+      <div class="row">
+        <span class="badge" style="background:var(--gold)">3</span>
+        <h3>Embeddings</h3>
+        <span class="meta">most useful, least effort</span>
+      </div>
+      <p>Turning text into numbers you can compare by meaning. The meaning-map, cosine similarity, the "king − man + woman ≈ queen" trick, semantic search, and a full walkthrough of RAG — letting an AI answer from your own documents.</p>
+      <div class="tags"><span class="tag">vectors</span><span class="tag">similarity</span><span class="tag">semantic search</span><span class="tag">RAG</span></div>
+      <span class="go">Open guide 3 →</span>
+    </div>
+  </a>
+
+  <a class="cardlink" href="fine-tuning-and-lora-explained.html">
+    <div class="lesson">
+      <div class="stripe" style="background:var(--signal-deep)"></div>
+      <div class="row">
+        <span class="badge" style="background:var(--signal-deep)">4</span>
+        <h3>Fine-tuning &amp; LoRA</h3>
+        <span class="meta">make it yours</span>
+      </div>
+      <p>How to specialize a general model without a data center. Prompting vs RAG vs fine-tuning, what full fine-tuning costs, the LoRA shortcut, QLoRA, a when-to-use-which guide, and why tiny swappable adapters are perfect for the edge.</p>
+      <div class="tags"><span class="tag">fine-tuning</span><span class="tag">LoRA</span><span class="tag">QLoRA</span><span class="tag">adapters</span></div>
+      <span class="go">Open guide 4 →</span>
+    </div>
+  </a>
+
+  <a class="cardlink" href="training-explained.html">
+    <div class="lesson">
+      <div class="stripe" style="background:var(--volt)"></div>
+      <div class="row">
+        <span class="badge" style="background:var(--volt)">5</span>
+        <h3>How Training Actually Works</h3>
+        <span class="meta">where models come from</span>
+      </div>
+      <p>The loop under everything else: random weights, the loss (how wrong it is), gradient descent (rolling downhill), backpropagation (assigning blame), epochs and batches, and overfitting vs generalizing — plus how it all connects back to the other four guides.</p>
+      <div class="tags"><span class="tag">loss</span><span class="tag">gradient descent</span><span class="tag">backpropagation</span><span class="tag">overfitting</span></div>
+      <span class="go">Open guide 5 →</span>
+    </div>
+  </a>
+
+  <a class="cardlink" href="advanced-edge-internals-explained.html">
+    <div class="lesson">
+      <div class="stripe" style="background:var(--gold)"></div>
+      <div class="row">
+        <span class="badge" style="background:var(--gold)">6</span>
+        <h3>Advanced Edge Internals</h3>
+        <span class="meta">the deep end</span>
+      </div>
+      <p>The engineering frontier: K-quants and mixed precision beyond Q4_0, squeezing the CPU with weight repacking and big-core threadpools, the reality of NPUs and QNN, and continuous batching built on paged-KV — mapped to EdgeLM's honest built-vs-in-progress status.</p>
+      <div class="tags"><span class="tag">K-quants</span><span class="tag">SIMD / i8mm</span><span class="tag">QNN / NPU</span><span class="tag">continuous batching</span></div>
+      <span class="go">Open guide 6 →</span>
+    </div>
+  </a>
+
+  <div class="band">
+    <b>You've reached the end of the set.</b> These six guides cover the whole arc — from what a token is to the edge's real engineering frontier. Want to go further? Good next steps outside this hub: reading real llama.cpp / LiteRT-LM internals, or trying quantization and a small fine-tune yourself.
+  </div>
+
+</div>
+
+<footer>
+  <div class="wrap">Edge AI learning hub · five guides · part of the <a href="index.html">EdgeLM</a> project</div>
+</footer>
+
+</body>
+</html>

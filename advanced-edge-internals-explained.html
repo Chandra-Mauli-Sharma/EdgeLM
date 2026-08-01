@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Advanced Edge Internals — EdgeLM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --obsidian:#0B0E10; --carbon:#14181B; --slate:#1E262B;
+    --line:#252D33; --line2:#33413f;
+    --signal:#9BFF3C; --signal-deep:#7CEB1E; --volt:#2DE3FF;
+    --mist:#F5F7F6; --fog:#B9C4C9; --steel:#7C8A93; --gold:#F5D76E;
+    /* aliases reused by shared component styles */
+    --bg:var(--obsidian); --card:var(--carbon); --card2:var(--slate);
+    --ink:var(--mist); --muted:var(--fog); --accent:var(--volt); --accent2:var(--signal); --warn:var(--gold);
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:var(--line2) var(--obsidian)}
+  ::-webkit-scrollbar{width:12px;height:12px}
+  ::-webkit-scrollbar-track{background:var(--obsidian)}
+  ::-webkit-scrollbar-thumb{background:var(--line2);border-radius:10px;border:3px solid var(--obsidian)}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.65; font-size:17px;}
+  .wrap{max-width:860px; margin:0 auto; padding:32px 22px 90px}
+  header.hero{padding:38px 30px; border-radius:var(--radius);
+    background:linear-gradient(120deg,rgba(155,255,60,.10),rgba(45,227,255,.08)); border:1px solid var(--line2); margin-bottom:26px;}
+  header.hero .kicker{color:var(--accent2); font-family:'JetBrains Mono',ui-monospace,monospace; font-weight:700; letter-spacing:.12em; text-transform:uppercase; font-size:12.5px}
+  header.hero h1{margin:.25em 0 .3em; font-size:33px; line-height:1.2}
+  header.hero p{margin:0; color:var(--muted); font-size:17px}
+  .backlink{display:inline-block; margin-bottom:20px; font-size:14px; color:var(--muted)}
+  h2{font-size:24px; margin:44px 0 12px; scroll-margin-top:20px}
+  h2 .num{color:var(--accent); font-variant-numeric:tabular-nums}
+  h3{font-size:19px; margin:26px 0 8px; color:#fff}
+  p{margin:12px 0}
+  a{color:var(--accent); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .muted{color:var(--muted)}
+  .toc{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:20px 24px; margin-bottom:10px;}
+  .toc h4{margin:0 0 10px; font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted)}
+  .toc ol{margin:0; padding-left:20px}
+  .toc li{margin:6px 0}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:22px 24px; margin:18px 0;}
+  .analogy{border-left:4px solid var(--accent2); background:var(--card2); padding:14px 18px; border-radius:0 10px 10px 0; margin:16px 0;}
+  .analogy b{color:var(--accent2)}
+  .keyrule{border-left:4px solid var(--warn); background:#241f14; padding:14px 18px; border-radius:0 10px 10px 0; margin:16px 0;}
+  .keyrule b{color:var(--warn)}
+  .edge{border-left:4px solid var(--accent); background:#0E1214; padding:12px 18px; border-radius:0 10px 10px 0; margin:16px 0; font-size:15.5px;}
+  .edge b{color:var(--accent)}
+  .term{color:#fff; font-weight:700; border-bottom:1px dotted var(--muted)}
+  code{background:#0B0E10; border:1px solid var(--line); padding:1px 7px; border-radius:6px; font-size:14px; color:var(--accent2); font-family:'JetBrains Mono',ui-monospace,monospace}
+  .glossary dt{font-weight:700; color:#fff; margin-top:14px}
+  .glossary dd{margin:2px 0 0; color:var(--muted)}
+  .pill{display:inline-block; font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:var(--slate); color:var(--accent); margin-bottom:8px}
+  hr{border:none; border-top:1px solid var(--line); margin:40px 0}
+  footer{color:var(--muted); font-size:14px; text-align:center; margin-top:40px}
+  .steps{counter-reset:s; padding:0; list-style:none; margin:14px 0}
+  .steps li{position:relative; padding:8px 0 8px 40px; border-bottom:1px solid var(--line)}
+  .steps li:last-child{border-bottom:none}
+  .steps li::before{counter-increment:s; content:counter(s); position:absolute; left:0; top:8px; width:26px; height:26px; border-radius:50%;
+    background:var(--accent); color:#0B0E10; font-weight:800; font-size:14px; display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace}
+  figure.fig{margin:18px 0; background:var(--card2); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px}
+  figure.fig svg{display:block; width:100%; height:auto}
+  figure.fig figcaption{margin-top:8px; font-size:13.5px; color:var(--muted); text-align:center}
+  .svg-label{font:600 13px 'Inter',sans-serif; fill:#F5F7F6}
+  .svg-sub{font:500 11px 'Inter',sans-serif; fill:#B9C4C9}
+  .svg-big{font:700 15px 'Inter',sans-serif; fill:#F5F7F6}
+  table.cmp{width:100%; border-collapse:collapse; margin:16px 0; font-size:14.5px}
+  table.cmp th,table.cmp td{border:1px solid var(--line); padding:10px 12px; text-align:left; vertical-align:top}
+  table.cmp th{background:var(--card2); color:#fff}
+  table.cmp td:first-child{color:#fff; font-weight:600; font-family:'JetBrains Mono',monospace; white-space:nowrap}
+  .quiz{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:8px 24px 24px}
+  .q{padding:18px 0; border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q p.qtext{font-weight:700; color:#fff; margin:0 0 12px}
+  .q .opt{display:block; width:100%; text-align:left; margin:7px 0; padding:11px 15px; border-radius:10px;
+    background:var(--card2); border:1px solid var(--line); color:var(--ink); font-size:15.5px; cursor:pointer; transition:.15s}
+  .q .opt:hover{border-color:var(--accent)}
+  .q .opt.correct{background:#14301f; border-color:var(--accent2); color:#c9ffe9}
+  .q .opt.wrong{background:#331717; border-color:#ff8a8a; color:#ffd6d6}
+  .q .opt:disabled{cursor:default}
+  .q .explain{margin:10px 0 0; font-size:14px; color:var(--muted); display:none}
+  .q .explain.show{display:block}
+  .q .explain b{color:var(--accent2)}
+  #scorebar{margin-top:20px; padding:14px 18px; border-radius:10px; background:var(--card2); border:1px solid var(--line); font-weight:700; text-align:center; font-size:17px}
+  #scorebar span{color:var(--accent2)}
+  .resetbtn{margin-top:14px; padding:9px 18px; border-radius:9px; background:var(--accent); color:#0B0E10; border:none; font-weight:700; cursor:pointer; font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <a class="backlink" href="learn.html">↰ Learning hub</a> &nbsp;·&nbsp; <a class="backlink" href="training-explained.html">← Back to "How Training Works"</a>
+
+  <header class="hero">
+    <div class="kicker">Advanced · guide 6 of the set</div>
+    <h1>Advanced Edge Internals</h1>
+    <p>The deep end. Now that the fundamentals are solid, here's what really happens inside a fast on-device runtime: smarter quantization, squeezing the CPU, the reality of NPUs, and serving many requests at once. This is EdgeLM's actual engineering frontier.</p>
+  </header>
+
+  <nav class="toc">
+    <h4>What's inside</h4>
+    <ol>
+      <li><a href="#recap">A one-line recap to build on</a></li>
+      <li><a href="#kquants">Beyond Q4_0: K-quants &amp; mixed precision</a></li>
+      <li><a href="#cpu">Squeezing the CPU: repacking &amp; threads</a></li>
+      <li><a href="#npu">The NPU reality: QNN and why it's hard</a></li>
+      <li><a href="#batching">Continuous batching</a></li>
+      <li><a href="#pagedkv">Why paged-KV makes it possible</a></li>
+      <li><a href="#roadmap">Where EdgeLM actually is</a></li>
+      <li><a href="#quiz">Test yourself</a></li>
+      <li><a href="#glossary">Mini-glossary</a></li>
+    </ol>
+  </nav>
+
+  <!-- RECAP -->
+  <h2 id="recap"><span class="num">0.</span> A one-line recap to build on</h2>
+  <p>From guide 1: generating a token means reading the model's weights out of memory, so decode speed is usually limited by <span class="term">memory bandwidth</span>, not math. Every technique here is another angle on the same fight — move fewer bytes, waste no compute, keep every core busy. If that sentence makes sense, you're ready.</p>
+
+  <!-- K-QUANTS -->
+  <h2 id="kquants"><span class="num">1.</span> Beyond Q4_0: K-quants &amp; mixed precision</h2>
+  <p>Guide 1 explained <code>Q4_0</code>: chop weights into blocks, store each as a 4-bit integer with one shared scale. It's simple but blunt — every weight in a block is treated as equally important, and it uses just one scale.</p>
+  <p>Newer schemes do better. <span class="term">Q8_0</span> keeps 8 bits — bigger and more accurate, often used for the KV cache. But the clever family is the <span class="term">K-quants</span> (you'll see names like <code>Q4_K_M</code>, <code>Q5_K_M</code>, <code>Q6_K</code>).</p>
+  <h3>What K-quants do differently</h3>
+  <p>Two upgrades. First, <b>sub-blocks with their own scales</b>: instead of one scale per big block, they add finer-grained scales (and offsets) so the rounding fits the local data much better. Second, <b>mixed precision</b>: not all weights matter equally, so the important ones get more bits and the rest get fewer. The <code>_M</code> ("medium") in <code>Q4_K_M</code> refers to which layers are bumped up.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A quality versus size spectrum from FP16 down to Q4_0, with K-quants offering a better trade-off">
+      <line x1="40" y1="120" x2="600" y2="120" stroke="#252D33" stroke-width="2"/>
+      <text x="40" y="150" class="svg-sub">smaller / faster →</text>
+      <text x="600" y="150" text-anchor="end" class="svg-sub">← more accurate</text>
+      <g font-family="'JetBrains Mono',monospace">
+        <circle cx="110" cy="120" r="7" fill="#7C8A93"/><text x="110" y="104" text-anchor="middle" class="svg-sub">Q4_0</text><text x="110" y="92" text-anchor="middle" class="svg-sub">blunt</text>
+        <circle cx="250" cy="120" r="8" fill="#9BFF3C"/><text x="250" y="104" text-anchor="middle" class="svg-sub">Q4_K_M</text><text x="250" y="92" text-anchor="middle" class="svg-sub" fill="#9BFF3C">sweet spot</text>
+        <circle cx="380" cy="120" r="7" fill="#2DE3FF"/><text x="380" y="104" text-anchor="middle" class="svg-sub">Q6_K</text>
+        <circle cx="480" cy="120" r="7" fill="#2DE3FF"/><text x="480" y="104" text-anchor="middle" class="svg-sub">Q8_0</text>
+        <circle cx="580" cy="120" r="7" fill="#F5D76E"/><text x="580" y="104" text-anchor="middle" class="svg-sub">FP16</text>
+      </g>
+      <text x="320" y="30" text-anchor="middle" class="svg-sub">K-quants sit above the line: nearly Q8 quality at close to Q4 size</text>
+      <path d="M250 112 Q250 60 320 45" fill="none" stroke="#9BFF3C" stroke-width="1.4" stroke-dasharray="4 3"/>
+    </svg>
+    <figcaption>K-quants (like Q4_K_M) get most of the accuracy of bigger formats while staying near 4-bit size.</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy:</b> <code>Q4_0</code> compresses a photo at one quality setting for the whole image. K-quants spend more bits on the faces and fewer on the flat sky — same file size, better where it matters.</div>
+  <div class="edge"><b>EdgeLM reality:</b> a measured finding from the project is that a math-acceleration library (KleidiAI) gave ~0% decode gain on <code>Q4_0</code>, because decode is bandwidth-bound and the runtime already repacks <code>Q4_0</code> efficiently. Picking the <em>format</em> (e.g. Q4_K_M vs Q4_0 vs Q8_0 KV) is often a bigger lever than accelerating the math.</div>
+
+  <!-- CPU -->
+  <h2 id="cpu"><span class="num">2.</span> Squeezing the CPU: repacking &amp; threads</h2>
+  <p>Most phones do inference on the CPU, so wringing more out of it matters. Two levers stand out.</p>
+  <h3>Weight repacking (SIMD-friendly layout)</h3>
+  <p>A CPU core can multiply several numbers in one instruction using <span class="term">SIMD</span> ("single instruction, multiple data"), and modern ARM chips have an <code>i8mm</code> extension for fast 8-bit integer matrix math. But it only pays off if the weights are laid out in exactly the order the instruction wants. So the runtime <span class="term">repacks</span> the quantized weights into that friendly layout up front. This is <em>why</em> extra math libraries can add nothing — the fast path is already taken.</p>
+  <h3>Pinning threads to the big cores</h3>
+  <p>Phone CPUs are <span class="term">big.LITTLE</span>: a few fast "big" cores and several slow, efficient "little" ones. If work drifts onto the little cores, throughput drops. A tuned runtime builds a <span class="term">threadpool pinned to the big cores</span>, picks the best thread count by measuring, and can request a <span class="term">sustained performance mode</span> so the chip doesn't throttle mid-generation.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Work pinned to fast big cores runs faster than work spread onto slow little cores">
+      <text x="16" y="24" class="svg-sub">Threads pinned to the big cores:</text>
+      <rect x="16" y="34" width="80" height="40" rx="8" fill="#0E1214" stroke="#9BFF3C"/><text x="56" y="58" text-anchor="middle" class="svg-sub" fill="#9BFF3C">big</text>
+      <rect x="104" y="34" width="80" height="40" rx="8" fill="#0E1214" stroke="#9BFF3C"/><text x="144" y="58" text-anchor="middle" class="svg-sub" fill="#9BFF3C">big</text>
+      <rect x="192" y="34" width="80" height="40" rx="8" fill="#0E1214" stroke="#9BFF3C"/><text x="232" y="58" text-anchor="middle" class="svg-sub" fill="#9BFF3C">big</text>
+      <rect x="280" y="40" width="56" height="28" rx="7" fill="#0E1214" stroke="#252D33"/><text x="308" y="58" text-anchor="middle" class="svg-sub">little</text>
+      <rect x="344" y="40" width="56" height="28" rx="7" fill="#0E1214" stroke="#252D33"/><text x="372" y="58" text-anchor="middle" class="svg-sub">little</text>
+      <text x="430" y="58" class="svg-sub" fill="#9BFF3C">← keep the work here</text>
+      <text x="16" y="108" class="svg-sub">and repack weights into the layout the SIMD instruction wants:</text>
+      <rect x="16" y="118" width="260" height="22" rx="5" fill="#0E1214" stroke="#252D33"/><text x="146" y="133" text-anchor="middle" class="svg-sub">messy order → slow</text>
+      <path d="M284 129 L316 129" stroke="#2DE3FF" stroke-width="2" marker-end="url(#cp)"/>
+      <defs><marker id="cp" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#2DE3FF"/></marker></defs>
+      <rect x="324" y="118" width="260" height="22" rx="5" fill="#0E1214" stroke="#9BFF3C"/><text x="454" y="133" text-anchor="middle" class="svg-sub" fill="#9BFF3C">repacked order → fast (i8mm)</text>
+    </svg>
+    <figcaption>Keep the heavy work on fast cores, and pre-arrange weights so the CPU's vector instructions run at full speed.</figcaption>
+  </figure>
+  <div class="edge"><b>EdgeLM reality:</b> pinned big-core threadpool, cached thread-count sweep, Q8_0 KV cache, and sustained-perf mode are all built — but noted as <em>unmeasured</em> pending an on-device build. On the edge, a change isn't real until it's measured on the actual phone.</div>
+
+  <!-- NPU -->
+  <h2 id="npu"><span class="num">3.</span> The NPU reality: QNN and why it's hard</h2>
+  <p>Guide 1 introduced the <span class="term">NPU</span> — a chip built only for neural-net math, the most power-efficient option when it works. Qualcomm's software stack for it is <span class="term">QNN</span>. So why isn't everything on the NPU already?</p>
+  <p>Because NPUs are <b>rigid</b> by design. Where a CPU runs any code on the fly, an NPU wants the whole model compiled ahead of time into a fixed <span class="term">graph</span> of operations it supports, in a specific quantization format. Three friction points follow:</p>
+  <div class="card">
+    <p><b>Operator coverage</b> — if the model uses an operation the NPU doesn't implement, that part falls back to CPU, and the handoffs can erase the win.</p>
+    <p><b>Format constraints</b> — the NPU accepts particular quantization layouts, not whatever <code>.gguf</code> you happen to have.</p>
+    <p><b>Ahead-of-time compilation</b> — the model must be converted and compiled per chip family, which is real engineering, not a flag you flip.</p>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 640 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CPU runs flexibly on the fly; the NPU needs the model compiled ahead into a fixed graph">
+      <text x="150" y="24" text-anchor="middle" class="svg-sub">CPU / GPU</text>
+      <rect x="30" y="34" width="240" height="46" rx="10" fill="#0E1214" stroke="#252D33"/><text x="150" y="54" text-anchor="middle" class="svg-label">runs the model as-is</text><text x="150" y="71" text-anchor="middle" class="svg-sub">flexible · any op · on the fly</text>
+      <text x="490" y="24" text-anchor="middle" class="svg-sub">NPU (QNN)</text>
+      <rect x="370" y="34" width="240" height="46" rx="10" fill="#0E1214" stroke="#9BFF3C"/><text x="490" y="54" text-anchor="middle" class="svg-label">compile → fixed graph</text><text x="490" y="71" text-anchor="middle" class="svg-sub">rigid · supported ops only</text>
+      <rect x="370" y="92" width="240" height="46" rx="10" fill="#0E1214" stroke="#F5D76E"/><text x="490" y="112" text-anchor="middle" class="svg-sub">unsupported op?</text><text x="490" y="129" text-anchor="middle" class="svg-sub" fill="#F5D76E">falls back to CPU — costly</text>
+      <text x="150" y="112" class="svg-sub">easy to run,</text><text x="150" y="130" class="svg-sub">but less efficient</text>
+    </svg>
+    <figcaption>The NPU is efficient but demands an ahead-of-time compiled graph; anything unsupported spills back to the CPU.</figcaption>
+  </figure>
+  <div class="edge"><b>EdgeLM reality:</b> the project has device- and accelerator-detection (a <code>/v1/edge/device</code> endpoint) and an honest integration plan, but <em>no QNN backend yet</em> — it's groundwork. That candor is the point: "supports NPU" is a long road, not a checkbox.</div>
+
+  <!-- BATCHING -->
+  <h2 id="batching"><span class="num">4.</span> Continuous batching</h2>
+  <p>Guide 1's scheduler batches requests so one model serves several at once. But there's a naive way and a smart way.</p>
+  <p><b>Static batching:</b> gather a group, run them together, and don't start new work until the <em>whole</em> group finishes. The problem: requests have different lengths, so everyone waits for the slowest one, and the model sits half-idle.</p>
+  <p><b>Continuous batching</b> fixes this. The moment any request in the batch finishes, its slot is freed and a waiting request drops <em>in</em> — the batch is refilled every step instead of drained and refilled. The model stays full, and new users don't wait for a whole group to clear.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Static batching leaves idle gaps as requests finish at different times; continuous batching slots new work in immediately">
+      <text x="16" y="22" class="svg-sub">Static — finished slots sit idle until the whole batch clears:</text>
+      <rect x="16" y="30" width="200" height="16" rx="4" fill="#9BFF3C"/><rect x="16" y="50" width="120" height="16" rx="4" fill="#9BFF3C"/><rect x="140" y="50" width="80" height="16" rx="4" fill="#331717"/><rect x="16" y="70" width="70" height="16" rx="4" fill="#9BFF3C"/><rect x="90" y="70" width="130" height="16" rx="4" fill="#331717"/>
+      <text x="360" y="62" class="svg-sub" fill="#ff8a8a">red = wasted idle time</text>
+      <text x="16" y="118" class="svg-sub">Continuous — a new request drops into each freed slot immediately:</text>
+      <rect x="16" y="126" width="200" height="16" rx="4" fill="#9BFF3C"/><rect x="16" y="146" width="120" height="16" rx="4" fill="#9BFF3C"/><rect x="140" y="146" width="80" height="16" rx="4" fill="#2DE3FF"/><rect x="16" y="166" width="70" height="16" rx="4" fill="#9BFF3C"/><rect x="90" y="166" width="60" height="16" rx="4" fill="#2DE3FF"/><rect x="154" y="166" width="66" height="16" rx="4" fill="#2DE3FF"/>
+      <text x="360" y="158" class="svg-sub" fill="#2DE3FF">blue = new work, no gaps</text>
+    </svg>
+    <figcaption>Continuous batching refills freed slots every step, so the model never idles waiting for the slowest request.</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy:</b> A ride-share van. Static batching waits until every passenger from one trip is dropped off before picking anyone up. Continuous batching picks up a new rider the instant a seat opens — the van's always full.</div>
+
+  <!-- PAGED KV -->
+  <h2 id="pagedkv"><span class="num">5.</span> Why paged-KV makes it possible</h2>
+  <p>Continuous batching needs to add and remove requests from the running batch at any moment — each with its own growing <span class="term">KV cache</span> (guide 1). If each cache were one big fixed block, you couldn't cleanly slot conversations in and out without wasting or fragmenting memory.</p>
+  <p><span class="term">Paged-KV</span> is what unlocks it: because each cache is split into small reusable pages, a finishing request hands its pages back to the pool and an incoming request grabs what it needs. The scheduler and paged-KV are two halves of the same capability.</p>
+  <div class="edge"><b>EdgeLM reality:</b> paged-KV was built in increments and integrated with a batched service — the groundwork continuous batching stands on. The pieces connect: paged memory below, a batching scheduler above.</div>
+
+  <!-- ROADMAP -->
+  <h2 id="roadmap"><span class="num">6.</span> Where EdgeLM actually is</h2>
+  <p>Pulling the honest status together, so you can tell built-and-proven from work-in-progress:</p>
+  <table class="cmp">
+    <tr><th>Piece</th><th>Status</th></tr>
+    <tr><td>mmap sharing</td><td>Built &amp; proven on device — "one copy in RAM" across apps.</td></tr>
+    <tr><td>paged-KV</td><td>Built in increments, integrated with a batched service.</td></tr>
+    <tr><td>CPU perf levers</td><td>Built (big-core threadpool, Q8_0 KV, thread sweep, sustained mode) — unmeasured, needs on-device build.</td></tr>
+    <tr><td>spec. decoding</td><td>Gated GPU-only; net loss on CPU.</td></tr>
+    <tr><td>GPU backend</td><td>Integrated engine; unsupported on Mali-G615 — needs a flagship Adreno.</td></tr>
+    <tr><td>NPU / QNN</td><td>Detection + plan only; no QNN backend yet.</td></tr>
+  </table>
+  <div class="keyrule"><b>The recurring lesson:</b> on the edge, an idea isn't done when it compiles — it's done when it's measured on the real device. Half of good edge work is honest benchmarking.</div>
+
+  <hr>
+
+  <!-- QUIZ -->
+  <h2 id="quiz"><span class="num">7.</span> Test yourself</h2>
+  <p class="muted">Pick an answer and it'll explain why. Score updates as you go.</p>
+  <div class="quiz" id="quiz">
+    <div class="q" data-correct="2">
+      <p class="qtext">1. How do K-quants (like Q4_K_M) beat plain Q4_0?</p>
+      <button class="opt">They run the model in the cloud</button>
+      <button class="opt">They use fewer bits everywhere</button>
+      <button class="opt">Finer sub-block scales plus more bits for the weights that matter</button>
+      <p class="explain"><b>Finer scales + mixed precision.</b> Important weights get more bits; local scales fit the data better — near-Q8 quality at near-Q4 size.</p>
+    </div>
+    <div class="q" data-correct="1">
+      <p class="qtext">2. Why can a math-acceleration library add ~0% to decode on Q4_0?</p>
+      <button class="opt">Because the library is broken</button>
+      <button class="opt">Decode is bandwidth-bound and the weights are already repacked for the fast path</button>
+      <button class="opt">Because Q4_0 can't be accelerated at all</button>
+      <p class="explain"><b>Bandwidth-bound.</b> Faster math doesn't help when you're waiting on memory and the SIMD path is already taken.</p>
+    </div>
+    <div class="q" data-correct="0">
+      <p class="qtext">3. What is weight "repacking" for?</p>
+      <button class="opt">Rearranging weights into the exact layout the CPU's SIMD instruction wants</button>
+      <button class="opt">Compressing the model to 1 bit</button>
+      <button class="opt">Uploading weights to a server</button>
+      <p class="explain"><b>SIMD-friendly layout.</b> Instructions like i8mm are only fast if the data is pre-arranged in their expected order.</p>
+    </div>
+    <div class="q" data-correct="2">
+      <p class="qtext">4. Why are threads pinned to the "big" cores?</p>
+      <button class="opt">Little cores don't exist on phones</button>
+      <button class="opt">Big cores use less battery</button>
+      <button class="opt">If work drifts onto the slow little cores, throughput drops</button>
+      <p class="explain"><b>Keep the heavy work fast.</b> big.LITTLE chips mix fast and slow cores; pinning keeps generation on the fast ones.</p>
+    </div>
+    <div class="q" data-correct="1">
+      <p class="qtext">5. What makes NPUs hard to use?</p>
+      <button class="opt">They're too slow for AI</button>
+      <button class="opt">They need the model compiled ahead into a fixed graph of supported ops, in a specific format</button>
+      <button class="opt">They only work online</button>
+      <p class="explain"><b>Rigid by design.</b> Unsupported ops fall back to CPU, and the model must be converted/compiled per chip — real work, not a flag.</p>
+    </div>
+    <div class="q" data-correct="0">
+      <p class="qtext">6. How does continuous batching beat static batching?</p>
+      <button class="opt">It refills a freed slot immediately instead of waiting for the whole batch to finish</button>
+      <button class="opt">It uses a bigger model</button>
+      <button class="opt">It turns off the KV cache</button>
+      <p class="explain"><b>No idle gaps.</b> As each request finishes, a waiting one drops in, so the model stays full every step.</p>
+    </div>
+    <div class="q" data-correct="2">
+      <p class="qtext">7. Why does continuous batching depend on paged-KV?</p>
+      <button class="opt">It doesn't — they're unrelated</button>
+      <button class="opt">Paged-KV makes the model smaller</button>
+      <button class="opt">Pages let each request's cache be added and returned cleanly as requests come and go</button>
+      <p class="explain"><b>Two halves of one capability.</b> Reusable pages let conversations slot in and out without wasting or fragmenting memory.</p>
+    </div>
+    <div id="scorebar">Score: <span id="score">0</span> / 7</div>
+    <button class="resetbtn" id="reset">Reset quiz</button>
+  </div>
+
+  <hr>
+
+  <!-- GLOSSARY -->
+  <h2 id="glossary">Mini-glossary</h2>
+  <dl class="glossary">
+    <dt>K-quants</dt><dd>Quantization schemes (Q4_K_M, Q5_K_M, Q6_K) using finer sub-block scales and mixed precision.</dd>
+    <dt>Mixed precision</dt><dd>Giving more bits to the weights that matter and fewer to the rest.</dd>
+    <dt>Q8_0</dt><dd>An 8-bit format — larger and more accurate; often used for the KV cache.</dd>
+    <dt>SIMD / i8mm</dt><dd>CPU instructions that do many multiplications at once; i8mm is ARM's fast 8-bit matrix extension.</dd>
+    <dt>Repacking</dt><dd>Rearranging quantized weights into the exact layout a SIMD instruction expects.</dd>
+    <dt>big.LITTLE</dt><dd>Phone CPUs with a few fast "big" cores and several slow, efficient "little" ones.</dd>
+    <dt>NPU / QNN</dt><dd>A neural-net-only chip; QNN is Qualcomm's software stack for its NPU.</dd>
+    <dt>Graph (compiled)</dt><dd>A model converted ahead of time into a fixed set of operations an NPU can run.</dd>
+    <dt>Static batching</dt><dd>Running a fixed group of requests together and waiting for all to finish.</dd>
+    <dt>Continuous batching</dt><dd>Refilling freed batch slots with waiting requests every step, so the model never idles.</dd>
+    <dt>Paged-KV</dt><dd>Storing each request's KV cache in small reusable pages, which enables continuous batching.</dd>
+  </dl>
+
+  <footer>
+    Guide 6 · the advanced companion · made for the EdgeLM project
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  var answered = {};
+  function refreshScore(){
+    var n = Object.values(answered).filter(Boolean).length;
+    document.getElementById('score').textContent = n;
+    if(n === 7){ document.getElementById('scorebar').innerHTML = 'Perfect — <span>7 / 7</span>. You’ve reached the edge of the edge. 🎉'; }
+  }
+  document.querySelectorAll('#quiz .q').forEach(function(q, qi){
+    var correct = parseInt(q.getAttribute('data-correct'), 10);
+    var opts = q.querySelectorAll('.opt');
+    var explain = q.querySelector('.explain');
+    opts.forEach(function(opt, i){
+      opt.addEventListener('click', function(){
+        if(q.dataset.done) return;
+        q.dataset.done = '1';
+        opts.forEach(function(o){ o.disabled = true; });
+        if(i === correct){ opt.classList.add('correct'); answered[qi] = true; }
+        else { opt.classList.add('wrong'); opts[correct].classList.add('correct'); answered[qi] = false; }
+        explain.classList.add('show');
+        refreshScore();
+      });
+    });
+  });
+  document.getElementById('reset').addEventListener('click', function(){
+    answered = {};
+    document.querySelectorAll('#quiz .q').forEach(function(q){
+      delete q.dataset.done;
+      q.querySelectorAll('.opt').forEach(function(o){ o.disabled = false; o.classList.remove('correct','wrong'); });
+      q.querySelector('.explain').classList.remove('show');
+    });
+    document.getElementById('scorebar').innerHTML = 'Score: <span id="score">0</span> / 7';
+  });
+})();
+</script>
+</body>
+</html>

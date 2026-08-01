@@ -59,6 +59,8 @@ class EdgeLMHttpServer(
     private val activate: (model: String) -> String = { "{\"error\":\"activate unavailable\"}" },
     // Live model-download status (WorkManager progress).
     private val downloads: () -> String = { "{\"downloads\":[]}" },
+    // Device + accelerator snapshot (SoC, RAM, CPU/GPU/NPU candidates).
+    private val device: () -> String = { "{\"error\":\"device info unavailable\"}" },
 ) : NanoHTTPD("127.0.0.1", port) {
 
     data class GenStats(val tokenCount: Int, val elapsedMs: Long, val ttftMs: Long = 0)
@@ -137,6 +139,9 @@ class EdgeLMHttpServer(
 
                 session.method == Method.GET && session.uri == "/v1/edge/downloads" ->
                     raw(downloads())
+
+                session.method == Method.GET && session.uri == "/v1/edge/device" ->
+                    raw(device())
 
                 session.method == Method.POST && session.uri == "/v1/edge/pin" -> {
                     val req = JSONObject(readBody(session))

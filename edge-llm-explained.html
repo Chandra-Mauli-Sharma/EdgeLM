@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Edge LLMs Explained — A Beginner's Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0E10; --card:#14181B; --card2:#1E262B;
+    --ink:#F5F7F6; --muted:#B9C4C9; --line:#252D33;
+    --accent:#2DE3FF; --accent2:#9BFF3C; --warn:#F5D76E;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.65; font-size:17px;
+  }
+  .wrap{max-width:860px; margin:0 auto; padding:32px 22px 90px}
+  header.hero{
+    padding:38px 30px; border-radius:var(--radius);
+    background:linear-gradient(120deg,rgba(155,255,60,.10),rgba(45,227,255,.08));
+    border:1px solid var(--line); margin-bottom:26px;
+  }
+  header.hero .kicker{color:var(--accent2); font-family:'JetBrains Mono',ui-monospace,monospace; font-weight:700; letter-spacing:.12em; text-transform:uppercase; font-size:12.5px}
+  header.hero h1{margin:.25em 0 .3em; font-size:33px; line-height:1.2}
+  header.hero p{margin:0; color:var(--muted); font-size:17px}
+  h2{font-size:24px; margin:44px 0 12px; scroll-margin-top:20px}
+  h2 .num{color:var(--accent); font-variant-numeric:tabular-nums}
+  h3{font-size:19px; margin:26px 0 8px; color:#fff}
+  p{margin:12px 0}
+  a{color:var(--accent); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .muted{color:var(--muted)}
+  .toc{
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:20px 24px; margin-bottom:10px;
+  }
+  .toc h4{margin:0 0 10px; font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted)}
+  .toc ol{margin:0; padding-left:20px}
+  .toc li{margin:6px 0}
+  .card{
+    background:var(--card); border:1px solid var(--line);
+    border-radius:var(--radius); padding:22px 24px; margin:18px 0;
+  }
+  .analogy{
+    border-left:4px solid var(--accent2); background:var(--card2);
+    padding:14px 18px; border-radius:0 10px 10px 0; margin:16px 0;
+  }
+  .analogy b{color:var(--accent2)}
+  .keyrule{
+    border-left:4px solid var(--warn); background:#241f14;
+    padding:14px 18px; border-radius:0 10px 10px 0; margin:16px 0;
+  }
+  .keyrule b{color:var(--warn)}
+  .edge{
+    border-left:4px solid var(--accent); background:#0E1214;
+    padding:12px 18px; border-radius:0 10px 10px 0; margin:16px 0; font-size:15.5px;
+  }
+  .edge b{color:var(--accent)}
+  .term{color:#fff; font-weight:700; border-bottom:1px dotted var(--muted)}
+  code{background:#0B0E10; border:1px solid var(--line); padding:1px 7px; border-radius:6px; font-size:14.5px; color:var(--accent2)}
+  .glossary dt{font-weight:700; color:#fff; margin-top:14px}
+  .glossary dd{margin:2px 0 0; color:var(--muted)}
+  .pill{display:inline-block; font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:#1E262B; color:var(--accent); margin-bottom:8px}
+  hr{border:none; border-top:1px solid var(--line); margin:40px 0}
+  footer{color:var(--muted); font-size:14px; text-align:center; margin-top:40px}
+  .steps{counter-reset:s; padding:0; list-style:none; margin:14px 0}
+  .steps li{position:relative; padding:8px 0 8px 40px; border-bottom:1px solid var(--line)}
+  .steps li:last-child{border-bottom:none}
+  .steps li::before{
+    counter-increment:s; content:counter(s);
+    position:absolute; left:0; top:8px; width:26px; height:26px; border-radius:50%;
+    background:var(--accent); color:#0B0E10; font-weight:800; font-size:14px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  /* figures */
+  figure.fig{margin:18px 0; background:var(--card2); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px}
+  figure.fig svg{display:block; width:100%; height:auto}
+  figure.fig figcaption{margin-top:8px; font-size:13.5px; color:var(--muted); text-align:center}
+  .svg-label{font:600 13px -apple-system,"Segoe UI",Roboto,sans-serif; fill:#F5F7F6}
+  .svg-sub{font:500 11px -apple-system,"Segoe UI",Roboto,sans-serif; fill:#B9C4C9}
+  /* quiz */
+  .quiz{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:8px 24px 24px}
+  .q{padding:18px 0; border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q p.qtext{font-weight:700; color:#fff; margin:0 0 12px}
+  .q .opt{display:block; width:100%; text-align:left; margin:7px 0; padding:11px 15px; border-radius:10px;
+    background:var(--card2); border:1px solid var(--line); color:var(--ink); font-size:15.5px; cursor:pointer; transition:.15s}
+  .q .opt:hover{border-color:var(--accent)}
+  .q .opt.correct{background:#14301f; border-color:var(--accent2); color:#c9ffe9}
+  .q .opt.wrong{background:#331717; border-color:#ff8a8a; color:#ffd6d6}
+  .q .opt:disabled{cursor:default}
+  .q .explain{margin:10px 0 0; font-size:14px; color:var(--muted); display:none}
+  .q .explain.show{display:block}
+  .q .explain b{color:var(--accent2)}
+  #scorebar{margin-top:20px; padding:14px 18px; border-radius:10px; background:var(--card2); border:1px solid var(--line);
+    font-weight:700; text-align:center; font-size:17px}
+  #scorebar span{color:var(--accent2)}
+  .resetbtn{margin-top:14px; padding:9px 18px; border-radius:9px; background:var(--accent); color:#0B0E10; border:none; font-weight:700; cursor:pointer; font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <a href="learn.html" style="display:inline-block;margin-bottom:20px;font-size:14px;color:var(--muted);text-decoration:none">↰ Learning hub</a>
+
+  <header class="hero">
+    <div class="kicker">A beginner's guide</div>
+    <h1>How a Language Model Runs on a Phone</h1>
+    <p>You've just started learning AI. This walks you from "what is a model?" all the way to the clever tricks that squeeze a giant AI onto a small device — one idea at a time, in plain language.</p>
+  </header>
+
+  <nav class="toc">
+    <h4>What's inside</h4>
+    <ol>
+      <li><a href="#basics">The absolute basics (start here)</a></li>
+      <li><a href="#edge">What "edge" means</a></li>
+      <li><a href="#goldenrule">The one golden rule</a></li>
+      <li><a href="#quant">Quantization — make it smaller</a></li>
+      <li><a href="#kv">The KV cache — don't redo work</a></li>
+      <li><a href="#backends">Hardware backends — CPU, GPU, NPU</a></li>
+      <li><a href="#spec">Speculative decoding — guess and check</a></li>
+      <li><a href="#mmap">Memory-mapping — share one copy</a></li>
+      <li><a href="#sched">The scheduler — serve many apps</a></li>
+      <li><a href="#twophases">The two phases: prefill &amp; decode</a></li>
+      <li><a href="#quiz">Test yourself (quiz)</a></li>
+      <li><a href="#next">Where to go next</a></li>
+      <li><a href="#glossary">Mini-glossary</a></li>
+    </ol>
+  </nav>
+
+  <!-- BASICS -->
+  <h2 id="basics"><span class="num">0.</span> The absolute basics</h2>
+  <p>Before any of the fancy stuff, let's nail down four words. Everything later is built on these.</p>
+
+  <div class="card">
+    <h3>What is a "model"?</h3>
+    <p>A <span class="term">language model</span> is a computer program that predicts the next word. That's really all it does — you give it some text, and it guesses what word comes next, then the next, then the next. Do that over and over and you get sentences, answers, essays. A <span class="term">Large Language Model (LLM)</span> is just a very big version of this, like ChatGPT.</p>
+    <figure class="fig">
+      <svg viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A prompt goes into the model, which predicts the most likely next word with probabilities">
+        <rect x="16" y="52" width="215" height="46" rx="10" fill="#0E1214" stroke="#252D33"/>
+        <text x="123" y="80" text-anchor="middle" class="svg-label">"The cat sat on the ___"</text>
+        <path d="M233 75 L276 75" stroke="#2DE3FF" stroke-width="2" marker-end="url(#b0a)"/>
+        <defs><marker id="b0a" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#2DE3FF"/></marker></defs>
+        <rect x="278" y="52" width="96" height="46" rx="10" fill="#0E1214" stroke="#9BFF3C"/>
+        <text x="326" y="80" text-anchor="middle" class="svg-label">model</text>
+        <path d="M376 75 L419 75" stroke="#2DE3FF" stroke-width="2" marker-end="url(#b0a)"/>
+        <text x="430" y="34" class="svg-sub">most likely next word:</text>
+        <rect x="430" y="44" width="180" height="20" rx="5" fill="#0B0E10" stroke="#252D33"/><rect x="430" y="44" width="122" height="20" rx="5" fill="#9BFF3C"/><text x="440" y="59" class="svg-sub" fill="#0B0E10">mat</text><text x="616" y="59" text-anchor="end" class="svg-sub">61%</text>
+        <rect x="430" y="70" width="180" height="20" rx="5" fill="#0B0E10" stroke="#252D33"/><rect x="430" y="70" width="46" height="20" rx="5" fill="#2DE3FF"/><text x="440" y="85" class="svg-sub" fill="#0B0E10">rug</text><text x="616" y="85" text-anchor="end" class="svg-sub">22%</text>
+        <rect x="430" y="96" width="180" height="20" rx="5" fill="#0B0E10" stroke="#252D33"/><rect x="430" y="96" width="24" height="20" rx="5" fill="#2DE3FF"/><text x="462" y="111" class="svg-sub">floor</text><text x="616" y="111" text-anchor="end" class="svg-sub">9%</text>
+      </svg>
+      <figcaption>Give it text, and it predicts the next word with a probability for each option. Repeat to write sentences.</figcaption>
+    </figure>
+
+    <h3>What are "weights" and "parameters"?</h3>
+    <p>Inside the model are billions of numbers. These numbers are called <span class="term">weights</span> (or <span class="term">parameters</span> — same thing). They were tuned during <span class="term">training</span>, when the model read huge amounts of text. The weights <em>are</em> the model's knowledge. A "3-billion-parameter model" literally means 3 billion of these numbers.</p>
+    <figure class="fig">
+      <svg viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The model is a huge grid of numbers called weights">
+        <rect x="16" y="24" width="420" height="102" rx="10" fill="#0E1214" stroke="#252D33"/>
+        <g class="svg-sub" fill="#B9C4C9" font-family="'JetBrains Mono',monospace" font-size="12">
+          <text x="34" y="50">0.12</text><text x="104" y="50">-0.94</text><text x="174" y="50">0.55</text><text x="244" y="50">0.03</text><text x="314" y="50">0.78</text><text x="384" y="50">-0.21</text>
+          <text x="34" y="80">-0.66</text><text x="104" y="80">0.41</text><text x="174" y="80">0.09</text><text x="244" y="80">-0.30</text><text x="314" y="80">0.87</text><text x="384" y="80">0.14</text>
+          <text x="34" y="110">0.50</text><text x="104" y="110">-0.11</text><text x="174" y="110">0.62</text><text x="244" y="110">0.28</text><text x="314" y="110">-0.75</text><text x="384" y="110">0.33</text>
+        </g>
+        <path d="M440 75 L483 75" stroke="#9BFF3C" stroke-width="2" marker-end="url(#b1a)"/>
+        <defs><marker id="b1a" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#9BFF3C"/></marker></defs>
+        <text x="560" y="66" text-anchor="middle" class="svg-label">~3 billion</text>
+        <text x="560" y="86" text-anchor="middle" class="svg-sub">of these = the</text>
+        <text x="560" y="104" text-anchor="middle" class="svg-sub">model's knowledge</text>
+      </svg>
+      <figcaption>A model is literally billions of tuned numbers (weights). There is no other "brain" — just these.</figcaption>
+    </figure>
+    <div class="analogy"><b>Analogy:</b> Think of the weights as the millions of tiny settings on a giant mixing board. Training is the long process of nudging every knob until the music sounds right. Once set, those knob positions are the model.</div>
+
+    <h3>What is a "token"?</h3>
+    <p>The model doesn't read whole words — it reads <span class="term">tokens</span>, which are word-pieces. "Running" might be one token, or split into "run" + "ning". Roughly, one token ≈ ¾ of a word. The model predicts <b>one token at a time</b>. Remember that phrase — it comes back constantly.</p>
+    <figure class="fig">
+      <svg viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The word Running splits into two tokens, and the model emits tokens one at a time">
+        <rect x="16" y="30" width="120" height="40" rx="9" fill="#0E1214" stroke="#252D33"/>
+        <text x="76" y="55" text-anchor="middle" class="svg-label">"Running"</text>
+        <path d="M138 50 L178 50" stroke="#2DE3FF" stroke-width="2" marker-end="url(#b2a)"/>
+        <defs><marker id="b2a" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#2DE3FF"/></marker></defs>
+        <rect x="182" y="30" width="70" height="40" rx="9" fill="#1E262B" stroke="#9BFF3C"/><text x="217" y="55" text-anchor="middle" class="svg-label">Run</text>
+        <rect x="258" y="30" width="70" height="40" rx="9" fill="#1E262B" stroke="#9BFF3C"/><text x="293" y="55" text-anchor="middle" class="svg-label">ning</text>
+        <text x="360" y="55" class="svg-sub">= 2 tokens</text>
+        <text x="16" y="104" class="svg-sub">Output comes one token at a time:</text>
+        <rect x="16" y="114" width="60" height="28" rx="7" fill="#0E1214" stroke="#252D33"/><text x="46" y="132" text-anchor="middle" class="svg-sub">tok 1</text>
+        <rect x="84" y="114" width="60" height="28" rx="7" fill="#0E1214" stroke="#252D33"/><text x="114" y="132" text-anchor="middle" class="svg-sub">tok 2</text>
+        <rect x="152" y="114" width="60" height="28" rx="7" fill="#0E1214" stroke="#252D33"/><text x="182" y="132" text-anchor="middle" class="svg-sub">tok 3</text>
+        <rect x="220" y="114" width="60" height="28" rx="7" fill="#0B0E10" stroke="#9BFF3C"/><text x="250" y="132" text-anchor="middle" class="svg-sub" fill="#9BFF3C">tok 4…</text>
+        <text x="300" y="132" class="svg-sub">→ one after another</text>
+      </svg>
+      <figcaption>Text is chopped into tokens, and the model writes them out one at a time — the fact everything later depends on.</figcaption>
+    </figure>
+
+    <h3>What is "inference"?</h3>
+    <p><span class="term">Inference</span> is just the act of <em>using</em> a trained model to generate an answer (as opposed to training it). When you type a question and get a reply, that's inference. This whole guide is about making inference fast and small.</p>
+    <figure class="fig">
+      <svg viewBox="0 0 640 140" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Training happens once to create the model; inference is using it, which is what this guide covers">
+        <rect x="16" y="46" width="150" height="48" rx="10" fill="#0E1214" stroke="#252D33"/>
+        <text x="91" y="68" text-anchor="middle" class="svg-label">Training</text>
+        <text x="91" y="85" text-anchor="middle" class="svg-sub">once · heavy · cloud</text>
+        <path d="M168 70 L211 70" stroke="#B9C4C9" stroke-width="2" marker-end="url(#b3a)"/>
+        <defs><marker id="b3a" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#B9C4C9"/></marker></defs>
+        <rect x="213" y="46" width="150" height="48" rx="10" fill="#0E1214" stroke="#9BFF3C"/>
+        <text x="288" y="74" text-anchor="middle" class="svg-label">trained model</text>
+        <path d="M365 70 L408 70" stroke="#2DE3FF" stroke-width="2" marker-end="url(#b3b)"/>
+        <defs><marker id="b3b" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#2DE3FF"/></marker></defs>
+        <rect x="410" y="46" width="214" height="48" rx="10" fill="#0E1214" stroke="#2DE3FF"/>
+        <text x="517" y="68" text-anchor="middle" class="svg-label">Inference — using it</text>
+        <text x="517" y="85" text-anchor="middle" class="svg-sub">what runs on your phone</text>
+        <text x="517" y="118" text-anchor="middle" class="svg-sub" fill="#9BFF3C">◂ this whole guide is here</text>
+      </svg>
+      <figcaption>Training creates the model (done once, on big machines). Inference is using it — the part that happens on your device.</figcaption>
+    </figure>
+  </div>
+
+  <!-- EDGE -->
+  <h2 id="edge"><span class="num">1.</span> What "edge" means</h2>
+  <p>Most AI today runs in the <b>cloud</b> — on powerful servers in a data center. Your phone sends your question over the internet, a big machine does the work, and the answer comes back.</p>
+  <p><span class="term">Edge</span> means the opposite: running the model <b>directly on your own device</b> — your phone, laptop, or a small gadget — with no server involved. This is what a project like <b>EdgeLM</b> is about.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cloud AI sends your data over the internet to a server; edge AI runs entirely on your device">
+      <text x="16" y="24" class="svg-sub">Cloud AI — your data leaves the device:</text>
+      <rect x="16" y="34" width="90" height="40" rx="9" fill="#0E1214" stroke="#252D33"/><text x="61" y="59" text-anchor="middle" class="svg-label">phone</text>
+      <path d="M108 54 L150 54" stroke="#F5D76E" stroke-width="2" marker-end="url(#e1)"/>
+      <defs><marker id="e1" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#F5D76E"/></marker></defs>
+      <rect x="152" y="34" width="110" height="40" rx="9" fill="#0E1214" stroke="#F5D76E"/><text x="207" y="59" text-anchor="middle" class="svg-sub">internet</text>
+      <path d="M264 54 L306 54" stroke="#F5D76E" stroke-width="2" marker-end="url(#e1)"/>
+      <rect x="308" y="34" width="130" height="40" rx="9" fill="#0E1214" stroke="#252D33"/><text x="373" y="59" text-anchor="middle" class="svg-label">data center</text>
+      <text x="470" y="59" class="svg-sub">needs signal · costs $</text>
+      <text x="16" y="118" class="svg-sub">Edge AI — everything stays on the device:</text>
+      <rect x="16" y="128" width="230" height="44" rx="9" fill="#0E1214" stroke="#9BFF3C"/>
+      <text x="131" y="147" text-anchor="middle" class="svg-label">phone runs the model itself</text>
+      <text x="131" y="164" text-anchor="middle" class="svg-sub">offline · private · no server bill</text>
+      <path d="M256 150 C300 150 300 150 330 150" stroke="#9BFF3C" stroke-width="2" fill="none"/>
+      <path d="M330 150 C330 130 270 130 270 148" stroke="#9BFF3C" stroke-width="2" fill="none" marker-end="url(#e2)"/>
+      <defs><marker id="e2" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#9BFF3C"/></marker></defs>
+      <text x="360" y="154" class="svg-sub" fill="#9BFF3C">answer, on-device</text>
+    </svg>
+    <figcaption>Cloud sends your question away to a server; edge keeps the whole job on your own device.</figcaption>
+  </figure>
+  <p>Why bother? Three reasons: it works <b>offline</b>, it's <b>private</b> (your data never leaves the device), and there's <b>no server bill</b>. The catch is that a phone is tiny compared to a data center, so we have to be very clever. That cleverness is the rest of this guide.</p>
+
+  <!-- GOLDEN RULE -->
+  <h2 id="goldenrule"><span class="num">2.</span> The one golden rule</h2>
+  <p>If you remember only one technical idea, make it this one, because it explains <em>why</em> almost every trick exists.</p>
+  <div class="keyrule">
+    <b>The bottleneck is usually memory speed, not math.</b><br>
+    To produce each token, the chip must read <em>all</em> the model's weights out of memory (RAM). For a big model that's a lot of bytes to haul around — and the chip spends most of its time <b>waiting for those bytes to arrive</b>, not doing arithmetic. We call this being <span class="term">memory-bound</span>.
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Weights squeeze through a narrow memory pipe before reaching the fast chip">
+      <rect x="10" y="40" width="150" height="70" rx="10" fill="#0E1214" stroke="#252D33"/>
+      <text x="85" y="72" text-anchor="middle" class="svg-label">Memory (RAM)</text>
+      <text x="85" y="92" text-anchor="middle" class="svg-sub">holds the weights</text>
+      <!-- narrow pipe -->
+      <rect x="170" y="66" width="270" height="18" fill="#1E262B" stroke="#2DE3FF"/>
+      <text x="305" y="55" text-anchor="middle" class="svg-sub">narrow pipe = memory speed (the bottleneck)</text>
+      <circle cx="200" cy="75" r="5" fill="#9BFF3C"/><circle cx="235" cy="75" r="5" fill="#9BFF3C"/><circle cx="270" cy="75" r="5" fill="#9BFF3C"/><circle cx="305" cy="75" r="5" fill="#9BFF3C"/>
+      <!-- chip -->
+      <rect x="450" y="40" width="180" height="70" rx="10" fill="#0E1214" stroke="#252D33"/>
+      <text x="540" y="72" text-anchor="middle" class="svg-label">Chip (the math)</text>
+      <text x="540" y="92" text-anchor="middle" class="svg-sub">fast, but often waiting</text>
+    </svg>
+    <figcaption>The chip is quick; the pipe from memory is the limit. That's "memory-bound."</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy:</b> Imagine a super-fast chef (the math) who can only cook using ingredients carried in one at a time through a narrow doorway (the memory). The chef is rarely the problem — the doorway is. Speeding up the chef does nothing; you have to move fewer or smaller ingredients.</div>
+  <p>So the two winning moves are almost always: <b>(a) read fewer bytes</b>, or <b>(b) avoid redoing work</b>. Watch for these two themes below.</p>
+
+  <!-- QUANTIZATION -->
+  <h2 id="quant"><span class="num">3.</span> Quantization — make it smaller</h2>
+  <span class="pill">Theme: read fewer bytes</span>
+  <p>Freshly trained, each weight is stored as a very precise number using 16 or 32 <span class="term">bits</span> (bits are the 0s and 1s computers store). A 3-billion-weight model at 16 bits is about <b>6 gigabytes</b> — too big for most phones, and slow to read.</p>
+  <p><span class="term">Quantization</span> means storing each weight with <b>fewer bits</b> — often just 4. You lose a little precision, but the model gets ~4× smaller.</p>
+  <h3>How it works, simply</h3>
+  <p>You take a small group of weights (say 32 of them, called a <span class="term">block</span>), look at the biggest value in that block, and compute a single shared <span class="term">scale factor</span>. Then each weight is stored as a tiny 4-bit whole number, and at run time you multiply it by the block's scale to get back an approximate original value. That simple scheme is exactly what <code>Q4_0</code> means: 4-bit weights, one scale per block.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 140" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A 16-bit weight shrinking to a 4-bit weight, making the file about four times smaller">
+      <rect x="20" y="35" width="200" height="70" rx="10" fill="#0E1214" stroke="#252D33"/>
+      <text x="120" y="66" text-anchor="middle" class="svg-label">16 bits / weight</text>
+      <text x="120" y="88" text-anchor="middle" class="svg-sub">~6 GB · precise · slow</text>
+      <path d="M240 70 L300 70" stroke="#2DE3FF" stroke-width="2" marker-end="url(#qa)"/>
+      <defs><marker id="qa" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#2DE3FF"/></marker></defs>
+      <text x="270" y="58" text-anchor="middle" class="svg-sub">round</text>
+      <rect x="320" y="48" width="110" height="44" rx="9" fill="#14301f" stroke="#9BFF3C"/>
+      <text x="375" y="68" text-anchor="middle" class="svg-label">4 bits</text>
+      <text x="375" y="84" text-anchor="middle" class="svg-sub">Q4_0</text>
+      <path d="M440 70 L490 70" stroke="#2DE3FF" stroke-width="2" marker-end="url(#qa)"/>
+      <rect x="500" y="48" width="120" height="44" rx="9" fill="#0E1214" stroke="#252D33"/>
+      <text x="560" y="68" text-anchor="middle" class="svg-label">~1.6 GB</text>
+      <text x="560" y="84" text-anchor="middle" class="svg-sub">fits &amp; faster</text>
+    </svg>
+    <figcaption>Fewer bits per weight → a much smaller file → fewer bytes to read → faster.</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy:</b> Instead of writing every price as "$19.99, $20.01, $19.98…" you round the whole shelf to "about $20." You lose the pennies, but the list is far shorter and still basically right.</div>
+  <p><b>Two payoffs:</b> the model now <b>fits</b> in the phone's memory, and because generation is memory-bound, reading 4× fewer bytes makes it roughly correspondingly <b>faster</b>. The cost — a hair of accuracy from the rounding — is usually barely noticeable.</p>
+  <div class="edge"><b>From the EdgeLM notes:</b> a math-speedup library (KleidiAI) gave ~0% gain on <code>Q4_0</code>. That's not a bug — since decode is memory-bound, making the <em>math</em> faster buys nothing. The golden rule in action.</div>
+
+  <!-- KV CACHE -->
+  <h2 id="kv"><span class="num">4.</span> The KV cache — don't redo work</h2>
+  <span class="pill">Theme: avoid redoing work</span>
+  <p>To pick the next token, the model looks back at everything said so far — a mechanism called <span class="term">attention</span>. For each token it builds three little vectors nicknamed <b>Q, K, V</b> (Query, Key, Value). The current token's Query compares itself against the Keys of every earlier token to decide which past words matter, then pulls in their Values.</p>
+  <p>Here's the problem: when writing token #500, you'd need the K and V of tokens #1–499. Recomputing all of those every single step would be painfully slow.</p>
+  <h3>The fix: cache them</h3>
+  <p>So the model <b>saves</b> the Keys and Values of every token it has already processed. That saved store is the <span class="term">KV cache</span>. Now each new token only computes its own K and V and adds them to the pile — the past is already done.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Each processed token adds a saved Key-Value note to a growing cache">
+      <text x="20" y="28" class="svg-sub">Tokens already processed — each leaves a saved K,V note:</text>
+      <g>
+        <rect x="20" y="45" width="70" height="55" rx="8" fill="#1E262B" stroke="#2DE3FF"/><text x="55" y="70" text-anchor="middle" class="svg-sub">tok 1</text><text x="55" y="88" text-anchor="middle" class="svg-label">K,V</text>
+        <rect x="100" y="45" width="70" height="55" rx="8" fill="#1E262B" stroke="#2DE3FF"/><text x="135" y="70" text-anchor="middle" class="svg-sub">tok 2</text><text x="135" y="88" text-anchor="middle" class="svg-label">K,V</text>
+        <rect x="180" y="45" width="70" height="55" rx="8" fill="#1E262B" stroke="#2DE3FF"/><text x="215" y="70" text-anchor="middle" class="svg-sub">tok 3</text><text x="215" y="88" text-anchor="middle" class="svg-label">K,V</text>
+        <rect x="260" y="45" width="70" height="55" rx="8" fill="#1E262B" stroke="#2DE3FF"/><text x="295" y="70" text-anchor="middle" class="svg-sub">…</text>
+        <rect x="340" y="45" width="90" height="55" rx="8" fill="#14301f" stroke="#9BFF3C"/><text x="385" y="70" text-anchor="middle" class="svg-sub">new tok</text><text x="385" y="88" text-anchor="middle" class="svg-label">+K,V</text>
+      </g>
+      <path d="M445 72 L500 72" stroke="#9BFF3C" stroke-width="2" marker-end="url(#kva)"/>
+      <defs><marker id="kva" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#9BFF3C"/></marker></defs>
+      <text x="565" y="68" text-anchor="middle" class="svg-label">reuse</text>
+      <text x="565" y="86" text-anchor="middle" class="svg-sub">no recompute</text>
+    </svg>
+    <figcaption>Only the newest token does fresh work; every earlier token is already saved.</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy:</b> You're writing a long report and constantly referring back to earlier pages. Instead of rereading the whole document each time you add a sentence, you keep sticky-note summaries of every page. The KV cache is that stack of sticky notes.</div>
+  <h3>Paged-KV: tidy storage for the sticky notes</h3>
+  <p>The cache grows as the conversation gets longer, and it can eat a lot of memory. <span class="term">Paged-KV</span> borrows a trick from your operating system: instead of one big rigid block of memory, it chops the cache into small fixed-size <b>pages</b>. A conversation grabs pages as it grows and hands them back when finished — no wasted space, and several conversations can share one pool neatly. (This is a piece EdgeLM built.)</p>
+
+  <!-- BACKENDS -->
+  <h2 id="backends"><span class="num">5.</span> Hardware backends — CPU, GPU, NPU</h2>
+  <p>A phone has more than one chip that can do math, and each is good at different things. The software that runs the model on a particular chip is called a <span class="term">backend</span>.</p>
+  <div class="card">
+    <p><b>CPU</b> — the general-purpose brain. Always available and flexible, but only moderately parallel. A reliable baseline (and memory-bound during generation).</p>
+    <p><b>GPU</b> — thousands of tiny cores that do the same math on lots of data at once. Great for the big matrix multiplications inside a model. On phones these are called <i>Adreno</i> (Qualcomm) or <i>Mali</i> (ARM).</p>
+    <p><b>NPU</b> — a chip built <em>only</em> for neural-network math. Most power-efficient when it works, but fussier about which models and formats it accepts. Qualcomm's software stack for it is called <i>QNN</i>.</p>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three chips on a phone: CPU flexible, GPU highly parallel, NPU specialized for AI">
+      <rect x="20" y="34" width="185" height="86" rx="10" fill="#0E1214" stroke="#252D33"/>
+      <text x="112" y="60" text-anchor="middle" class="svg-label">CPU</text>
+      <text x="112" y="82" text-anchor="middle" class="svg-sub">flexible · always there</text>
+      <text x="112" y="102" text-anchor="middle" class="svg-sub">a few strong cores</text>
+      <rect x="227" y="34" width="185" height="86" rx="10" fill="#0E1214" stroke="#2DE3FF"/>
+      <text x="319" y="60" text-anchor="middle" class="svg-label">GPU</text>
+      <text x="319" y="82" text-anchor="middle" class="svg-sub">thousands of tiny cores</text>
+      <text x="319" y="102" text-anchor="middle" class="svg-sub">great at big matrix math</text>
+      <rect x="434" y="34" width="185" height="86" rx="10" fill="#0E1214" stroke="#9BFF3C"/>
+      <text x="526" y="60" text-anchor="middle" class="svg-label">NPU</text>
+      <text x="526" y="82" text-anchor="middle" class="svg-sub">built only for AI math</text>
+      <text x="526" y="102" text-anchor="middle" class="svg-sub">most efficient · fussy</text>
+    </svg>
+    <figcaption>Same job, three very different chips. The runtime picks whichever is fastest and actually works.</figcaption>
+  </figure>
+  <p>The engineering job is to <b>detect</b> what the device actually has and <b>route</b> the work to the fastest option that works.</p>
+  <div class="edge"><b>From the EdgeLM notes:</b> the hoped-for GPU speedup didn't appear on a Mali-G615 chip — a flagship Adreno would be needed — and the NPU/QNN path is still groundwork, because getting a model to run well on an NPU is genuinely hard. So "pick the fastest backend" is a goal you build toward, chip by chip.</div>
+
+  <!-- SPECULATIVE -->
+  <h2 id="spec"><span class="num">6.</span> Speculative decoding — guess and check</h2>
+  <span class="pill">Theme: more tokens per pass</span>
+  <p>Remember: tokens come out one at a time, and each one costs a full read of the big model. Speculative decoding tries to get <b>several tokens per big-model pass</b>.</p>
+  <ul class="steps">
+    <li>A small, fast <b>draft model</b> cheaply guesses the next few tokens.</li>
+    <li>The big model <b>checks all the guesses at once</b> (checking a batch is efficient).</li>
+    <li>Correct guesses are kept for free. At the first wrong one, stop and carry on normally.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 640 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A small draft model guesses several tokens, the big model verifies them, and correct ones are accepted">
+      <rect x="16" y="30" width="150" height="44" rx="9" fill="#0E1214" stroke="#2DE3FF"/><text x="91" y="50" text-anchor="middle" class="svg-label">draft model</text><text x="91" y="66" text-anchor="middle" class="svg-sub">small · fast</text>
+      <text x="16" y="98" class="svg-sub">guesses 4 tokens:</text>
+      <rect x="150" y="86" width="40" height="26" rx="6" fill="#1E262B" stroke="#9BFF3C"/><text x="170" y="104" text-anchor="middle" class="svg-sub">g1</text>
+      <rect x="196" y="86" width="40" height="26" rx="6" fill="#1E262B" stroke="#9BFF3C"/><text x="216" y="104" text-anchor="middle" class="svg-sub">g2</text>
+      <rect x="242" y="86" width="40" height="26" rx="6" fill="#1E262B" stroke="#9BFF3C"/><text x="262" y="104" text-anchor="middle" class="svg-sub">g3</text>
+      <rect x="288" y="86" width="40" height="26" rx="6" fill="#0E1214" stroke="#F5D76E"/><text x="308" y="104" text-anchor="middle" class="svg-sub">g4</text>
+      <rect x="380" y="30" width="150" height="44" rx="9" fill="#0E1214" stroke="#F5F7F6"/><text x="455" y="50" text-anchor="middle" class="svg-label">big model</text><text x="455" y="66" text-anchor="middle" class="svg-sub">checks all at once</text>
+      <path d="M340 99 L378 99" stroke="#B9C4C9" stroke-width="2" marker-end="url(#sp)"/>
+      <defs><marker id="sp" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#B9C4C9"/></marker></defs>
+      <text x="360" y="130" class="svg-sub"><tspan fill="#9BFF3C">g1 g2 g3 accepted free</tspan> · <tspan fill="#F5D76E">g4 wrong → stop</tspan></text>
+    </svg>
+    <figcaption>Good guesses are accepted in bulk, so several tokens land per big-model pass — if there's spare compute.</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy:</b> An intern drafts the next few sentences; the expert skims and keeps whatever's right. When the intern guesses well, the expert covers far more ground per read-through.</div>
+  <p><b>The catch:</b> this only wins if the big model has <b>spare compute</b> to absorb the checking cheaply. A GPU does. A CPU — already memory-bound and compute-starved — just drowns under the extra work.</p>
+  <div class="edge"><b>From the EdgeLM notes:</b> speculative decoding was a net loss on CPU, so it's gated to GPU only. Same golden rule deciding the outcome.</div>
+
+  <!-- MMAP -->
+  <h2 id="mmap"><span class="num">7.</span> Memory-mapping (mmap) — share one copy</h2>
+  <p>Normally, to use a model, a program loads the entire file into <em>its own</em> memory. If three apps each want the model, that's three copies — three times the RAM. Impossible on a phone.</p>
+  <p><span class="term">Memory-mapping</span> (or <code>mmap</code>) tells the operating system: "make this file <em>look</em> like it's in my memory, and quietly load pieces from storage as needed." The OS keeps the file's pages in one shared area. When a second app maps the <em>same</em> file, the OS points it at the <b>same</b> pages — no second copy is made.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three apps all point to a single shared copy of the model in memory">
+      <rect x="245" y="60" width="150" height="55" rx="10" fill="#14301f" stroke="#9BFF3C"/>
+      <text x="320" y="84" text-anchor="middle" class="svg-label">1 copy in RAM</text>
+      <text x="320" y="102" text-anchor="middle" class="svg-sub">the model file, mapped</text>
+      <g>
+        <rect x="40" y="20" width="120" height="38" rx="9" fill="#0E1214" stroke="#252D33"/><text x="100" y="44" text-anchor="middle" class="svg-label">App A</text>
+        <rect x="40" y="115" width="120" height="38" rx="9" fill="#0E1214" stroke="#252D33"/><text x="100" y="139" text-anchor="middle" class="svg-label">App B</text>
+        <rect x="480" y="66" width="120" height="42" rx="9" fill="#0E1214" stroke="#252D33"/><text x="540" y="92" text-anchor="middle" class="svg-label">App C</text>
+      </g>
+      <path d="M160 40 L245 72" stroke="#2DE3FF" stroke-width="2" marker-end="url(#ma)"/>
+      <path d="M160 133 L245 100" stroke="#2DE3FF" stroke-width="2" marker-end="url(#ma)"/>
+      <path d="M480 87 L395 87" stroke="#2DE3FF" stroke-width="2" marker-end="url(#ma)"/>
+      <defs><marker id="ma" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#2DE3FF"/></marker></defs>
+    </svg>
+    <figcaption>Three apps, one shared model in memory — not three copies. (EdgeLM proved this on a real device.)</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy:</b> One library book that three people read at once by looking over each other's shoulders — instead of the library buying three copies. One book, shared.</div>
+  <div class="edge"><b>From the EdgeLM notes:</b> this "one copy in RAM shared across apps" was tested on a real device and worked — the core idea the whole project set out to prove.</div>
+
+  <!-- SCHEDULER -->
+  <h2 id="sched"><span class="num">8.</span> The scheduler — serve many apps</h2>
+  <p>One shared model in memory is great, but what if several apps want to <em>use</em> it at the same moment? You need a traffic controller.</p>
+  <p>A <span class="term">broker</span> or <span class="term">scheduler</span> sits in front of the model. Apps send their requests to it; it lines them up, decides the order, and <span class="term">batches</span> compatible requests so the model handles several in a single pass — far more efficient than one at a time.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Several apps send requests to a scheduler, which batches them into one pass through the model">
+      <rect x="16" y="26" width="110" height="30" rx="7" fill="#0E1214" stroke="#252D33"/><text x="71" y="46" text-anchor="middle" class="svg-sub">App A</text>
+      <rect x="16" y="68" width="110" height="30" rx="7" fill="#0E1214" stroke="#252D33"/><text x="71" y="88" text-anchor="middle" class="svg-sub">App B</text>
+      <rect x="16" y="110" width="110" height="30" rx="7" fill="#0E1214" stroke="#252D33"/><text x="71" y="130" text-anchor="middle" class="svg-sub">App C</text>
+      <path d="M128 41 L188 74" stroke="#2DE3FF" stroke-width="2" marker-end="url(#sc)"/>
+      <path d="M128 83 L188 83" stroke="#2DE3FF" stroke-width="2" marker-end="url(#sc)"/>
+      <path d="M128 125 L188 92" stroke="#2DE3FF" stroke-width="2" marker-end="url(#sc)"/>
+      <defs><marker id="sc" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#2DE3FF"/></marker></defs>
+      <rect x="190" y="60" width="140" height="46" rx="10" fill="#0E1214" stroke="#F5D76E"/><text x="260" y="80" text-anchor="middle" class="svg-label">scheduler</text><text x="260" y="97" text-anchor="middle" class="svg-sub">queue + batch</text>
+      <path d="M332 83 L390 83" stroke="#9BFF3C" stroke-width="2" marker-end="url(#sc2)"/>
+      <defs><marker id="sc2" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#9BFF3C"/></marker></defs>
+      <rect x="392" y="52" width="230" height="62" rx="10" fill="#0E1214" stroke="#9BFF3C"/><text x="507" y="78" text-anchor="middle" class="svg-label">one shared model</text><text x="507" y="97" text-anchor="middle" class="svg-sub">handles the batch in one pass</text>
+    </svg>
+    <figcaption>Many apps in, one batched pass through a single model — a little on-device AI service.</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy:</b> A single barista (the model) with an order screen (the scheduler). Instead of making drinks strictly one-by-one, they steam a big jug of milk for several orders at once. Same effort, more coffees.</div>
+  <p>This is what turns a single loaded model into a small on-device <b>service</b> that many apps can call at once.</p>
+
+  <!-- TWO PHASES -->
+  <h2 id="twophases"><span class="num">9.</span> The two phases: prefill &amp; decode</h2>
+  <p>One last idea that ties everything together. Generating an answer happens in two phases with very different personalities:</p>
+  <div class="card">
+    <p><b>Prefill</b> — the model reads your <em>whole prompt at once</em>. Lots of math in parallel, so it's <span class="term">compute-heavy</span>. This phase loves GPUs/NPUs and fast-math tricks.</p>
+    <p><b>Decode</b> — the model writes the answer <em>one token at a time</em>. This is <span class="term">memory-bound</span> (the golden rule), so it loves quantization and the KV cache.</p>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Prefill reads the whole prompt at once, then decode emits tokens one at a time">
+      <rect x="20" y="45" width="230" height="70" rx="10" fill="#0E1214" stroke="#2DE3FF"/>
+      <text x="135" y="72" text-anchor="middle" class="svg-label">PREFILL</text>
+      <text x="135" y="92" text-anchor="middle" class="svg-sub">reads whole prompt · compute-heavy</text>
+      <path d="M255 80 L295 80" stroke="#2DE3FF" stroke-width="2" marker-end="url(#pa)"/>
+      <defs><marker id="pa" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#2DE3FF"/></marker></defs>
+      <rect x="300" y="45" width="320" height="70" rx="10" fill="#0E1214" stroke="#9BFF3C"/>
+      <text x="460" y="70" text-anchor="middle" class="svg-label">DECODE</text>
+      <text x="460" y="90" text-anchor="middle" class="svg-sub">one token at a time · memory-bound</text>
+      <circle cx="360" cy="103" r="4" fill="#9BFF3C"/><circle cx="380" cy="103" r="4" fill="#9BFF3C"/><circle cx="400" cy="103" r="4" fill="#9BFF3C"/><circle cx="420" cy="103" r="4" fill="#9BFF3C"/><circle cx="440" cy="103" r="4" fill="#9BFF3C"/>
+      <text x="30" y="30" class="svg-sub">You type a prompt →</text>
+    </svg>
+    <figcaption>Prefill loves GPUs and fast math; decode loves quantization and the KV cache.</figcaption>
+  </figure>
+  <p>Most of what a user <em>feels</em> as "slowness" is the decode phase — the answer trickling out word by word. That's why so much edge work targets decode specifically.</p>
+
+  <hr>
+
+  <!-- QUIZ -->
+  <h2 id="quiz"><span class="num">10.</span> Test yourself</h2>
+  <p class="muted">No pressure — pick an answer and it'll tell you why. Your score updates as you go.</p>
+  <div class="quiz" id="quiz">
+    <div class="q" data-correct="1">
+      <p class="qtext">1. When a model generates text, what is usually the main speed bottleneck?</p>
+      <button class="opt">How clever the software algorithm is</button>
+      <button class="opt">How fast weights can be read from memory</button>
+      <button class="opt">The size of the screen</button>
+      <p class="explain"><b>Memory speed.</b> Generation is "memory-bound" — the chip mostly waits for weights to arrive from RAM, not for math.</p>
+    </div>
+    <div class="q" data-correct="2">
+      <p class="qtext">2. What does quantization do?</p>
+      <button class="opt">Adds more parameters to the model</button>
+      <button class="opt">Sends the model to the cloud</button>
+      <button class="opt">Stores each weight using fewer bits</button>
+      <p class="explain"><b>Fewer bits per weight.</b> That shrinks the file ~4× and, because decode is memory-bound, speeds it up too. <code>Q4_0</code> is one such scheme.</p>
+    </div>
+    <div class="q" data-correct="0">
+      <p class="qtext">3. Why does a model keep a KV cache?</p>
+      <button class="opt">So it doesn't recompute past tokens' Keys and Values</button>
+      <button class="opt">To store the user's password</button>
+      <button class="opt">To make the model file smaller on disk</button>
+      <p class="explain"><b>To avoid redoing work.</b> Each new token reuses the saved K,V of all earlier tokens instead of recomputing them.</p>
+    </div>
+    <div class="q" data-correct="2">
+      <p class="qtext">4. Which chip is built <em>only</em> for neural-network math?</p>
+      <button class="opt">CPU</button>
+      <button class="opt">GPU</button>
+      <button class="opt">NPU</button>
+      <p class="explain"><b>The NPU.</b> Most power-efficient when it works, but pickier about models and formats. Qualcomm's stack for it is called QNN.</p>
+    </div>
+    <div class="q" data-correct="1">
+      <p class="qtext">5. Speculative decoding was a net loss on CPU in EdgeLM. Why?</p>
+      <button class="opt">CPUs can't run small models at all</button>
+      <button class="opt">A CPU has no spare compute to absorb the extra verification work</button>
+      <button class="opt">It made the model file too big</button>
+      <p class="explain"><b>No spare compute.</b> The trick only wins when the big model has room to verify guesses cheaply — true on GPU, not on a memory-bound CPU.</p>
+    </div>
+    <div class="q" data-correct="0">
+      <p class="qtext">6. What does mmap let several apps do?</p>
+      <button class="opt">Share one copy of the model in RAM instead of one copy each</button>
+      <button class="opt">Train the model faster</button>
+      <button class="opt">Connect to the internet</button>
+      <p class="explain"><b>Share one copy.</b> The OS maps the same file's pages for every app — the "one copy in RAM" result EdgeLM validated.</p>
+    </div>
+    <div class="q" data-correct="1">
+      <p class="qtext">7. Which phase does a user usually <em>feel</em> as "slowness"?</p>
+      <button class="opt">Prefill (reading the prompt)</button>
+      <button class="opt">Decode (writing the answer one token at a time)</button>
+      <button class="opt">Training</button>
+      <p class="explain"><b>Decode.</b> The answer trickles out token by token, so that's where most edge optimization is aimed.</p>
+    </div>
+    <div id="scorebar">Score: <span id="score">0</span> / 7</div>
+    <button class="resetbtn" id="reset">Reset quiz</button>
+  </div>
+
+  <hr>
+
+  <!-- NEXT -->
+  <h2 id="next"><span class="num">11.</span> Where to go next</h2>
+  <p>You now understand how a model is squeezed onto a device. Here's a sensible path for what to learn next, roughly easiest to hardest. Each card says <b>what it is</b> and <b>why it's worth your time</b>.</p>
+
+  <div class="card">
+    <h3>1 · How attention actually works (Q, K, V)</h3>
+    <p><b>What:</b> The math that lets a token "look back" at earlier tokens — the Query/Key/Value idea from the KV-cache section, one level deeper. This is the heart of the <i>Transformer</i>, the architecture behind every modern LLM.</p>
+    <p class="muted"><b>Why now:</b> It's the single most important mechanism in LLMs, and you've already met its vocabulary here. <b>→ <a href="attention-and-transformers-explained.html">Read the companion deep-dive on attention &amp; Transformers</a></b> (same beginner style). Also search: <i>"illustrated transformer"</i>.</p>
+  </div>
+
+  <div class="card">
+    <h3>2 · Embeddings</h3>
+    <p><b>What:</b> Turning words (or sentences, images, audio) into lists of numbers — <span class="term">vectors</span> — where similar meanings sit close together. They power search, recommendations, and "chat with your documents."</p>
+    <p class="muted"><b>Why now:</b> They're simpler than full generation and immediately useful. Bonus: EdgeLM has an on-device <code>/v1/embeddings</code> feature, so this connects straight to the project. <b>→ <a href="embeddings-explained.html">Read the companion deep-dive on embeddings</a></b> (same beginner style).</p>
+  </div>
+
+  <div class="card">
+    <h3>3 · Fine-tuning &amp; LoRA</h3>
+    <p><b>What:</b> <span class="term">Fine-tuning</span> means taking a pre-trained model and training it a little more on your own data to specialize it. <span class="term">LoRA</span> is a cheap, popular way to do that by training only a tiny set of extra weights instead of all billions.</p>
+    <p class="muted"><b>Why now:</b> It's how people customize models without a data center — very relevant to small/edge setups. Search: <i>"fine-tuning vs prompting"</i>, <i>"LoRA explained"</i>.</p>
+  </div>
+
+  <div class="card">
+    <h3>4 · How training actually works</h3>
+    <p><b>What:</b> The loop that <em>creates</em> the weights in the first place: <span class="term">gradient descent</span> and <span class="term">backpropagation</span> — nudging billions of numbers to reduce error, over and over.</p>
+    <p class="muted"><b>Why now:</b> Everything in this guide is about <i>using</i> a finished model; this explains where it came from. A bit more math-heavy, so save it for once the above feels comfortable. Search: <i>"gradient descent intuition"</i>, <i>"backpropagation explained"</i>.</p>
+  </div>
+
+  <div class="card">
+    <h3>5 · Deeper edge topics (for the EdgeLM project)</h3>
+    <p><b>What:</b> Quantization schemes beyond <code>Q4_0</code> (like <code>Q8_0</code> and "K-quants"), how NPU stacks (QNN) and runtimes (llama.cpp, LiteRT-LM) are built, and <span class="term">continuous batching</span> in the scheduler.</p>
+    <p class="muted"><b>Why now:</b> These are the natural next steps once the fundamentals click — and they map directly onto EdgeLM's own roadmap notes.</p>
+  </div>
+
+  <div class="analogy"><b>Suggested order:</b> attention → embeddings → fine-tuning/LoRA → training basics → deep edge topics. Learn the first two well before the rest; they unlock the most understanding for the least effort.</div>
+
+  <hr>
+
+  <!-- GLOSSARY -->
+  <h2 id="glossary">Mini-glossary</h2>
+  <dl class="glossary">
+    <dt>Token</dt><dd>A word-piece; the unit a model reads and writes, one at a time.</dd>
+    <dt>Weight / parameter</dt><dd>One of the billions of numbers that make up a model's knowledge.</dd>
+    <dt>Inference</dt><dd>Using a trained model to generate output (vs. training it).</dd>
+    <dt>Memory-bound</dt><dd>When speed is limited by how fast data moves from RAM, not by math.</dd>
+    <dt>Quantization</dt><dd>Storing weights with fewer bits (e.g. 4) to shrink and speed up the model.</dd>
+    <dt>KV cache</dt><dd>Saved Keys and Values of past tokens so attention isn't recomputed each step.</dd>
+    <dt>Paged-KV</dt><dd>Storing that cache in small fixed pages to save and share memory.</dd>
+    <dt>Backend</dt><dd>The software that runs the model on a specific chip (CPU, GPU, or NPU).</dd>
+    <dt>NPU</dt><dd>A chip built only for neural-network math; efficient but picky.</dd>
+    <dt>Speculative decoding</dt><dd>A small model guesses tokens; the big model verifies them in bulk.</dd>
+    <dt>mmap</dt><dd>Mapping a file into memory so multiple apps share one copy.</dd>
+    <dt>Scheduler / broker</dt><dd>A traffic controller that queues and batches requests to the model.</dd>
+    <dt>Prefill / decode</dt><dd>The two phases of generation: reading the prompt, then writing the answer.</dd>
+  </dl>
+
+  <footer>
+    A beginner's guide to Edge LLMs · made for the EdgeLM project
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  var answered = {};
+  function refreshScore(){
+    var n = Object.values(answered).filter(Boolean).length;
+    document.getElementById('score').textContent = n;
+    if(n === 7){ document.getElementById('scorebar').innerHTML = 'Perfect — <span>7 / 7</span>. You’ve got the whole pipeline. 🎉'; }
+  }
+  document.querySelectorAll('#quiz .q').forEach(function(q, qi){
+    var correct = parseInt(q.getAttribute('data-correct'), 10);
+    var opts = q.querySelectorAll('.opt');
+    var explain = q.querySelector('.explain');
+    opts.forEach(function(opt, i){
+      opt.addEventListener('click', function(){
+        if(q.dataset.done) return;
+        q.dataset.done = '1';
+        opts.forEach(function(o){ o.disabled = true; });
+        if(i === correct){ opt.classList.add('correct'); answered[qi] = true; }
+        else { opt.classList.add('wrong'); opts[correct].classList.add('correct'); answered[qi] = false; }
+        explain.classList.add('show');
+        refreshScore();
+      });
+    });
+  });
+  document.getElementById('reset').addEventListener('click', function(){
+    answered = {};
+    document.querySelectorAll('#quiz .q').forEach(function(q){
+      delete q.dataset.done;
+      q.querySelectorAll('.opt').forEach(function(o){ o.disabled = false; o.classList.remove('correct','wrong'); });
+      q.querySelector('.explain').classList.remove('show');
+    });
+    document.getElementById('scorebar').innerHTML = 'Score: <span id="score">0</span> / 7';
+  });
+})();
+</script>
+</body>
+</html>

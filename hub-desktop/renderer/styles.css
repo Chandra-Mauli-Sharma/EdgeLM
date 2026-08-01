@@ -242,3 +242,5 @@ button.btn.icon svg { width: 15px; height: 15px; }
 #btnRecord.recording { border-color: rgba(255, 107, 122, .5); color: var(--red); }
 #btnRecord.recording .rec-dot { background: var(--red); animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(255, 107, 122, .5); } 50% { opacity: .6; box-shadow: 0 0 0 4px rgba(255, 107, 122, 0); } }
+#btnTalk.recording { color: var(--red); border-color: rgba(255, 107, 122, .5); animation: pulse 1s ease-in-out infinite; }
+.composer #btnTalk { align-self: stretch; }

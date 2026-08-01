@@ -180,6 +180,29 @@ async function refreshMonitor() {
     }).join("");
   }
   drawChart();
+  loadDevice();
+}
+
+let deviceLoaded = false;
+async function loadDevice() {
+  if (deviceLoaded) return;   // static per session; fetch once
+  const el = $("#deviceInfo");
+  const r = await window.hub.request("GET", "/v1/edge/device");
+  const d = r.json;
+  if (!d || d.error) { el.className = "empty"; el.textContent = (d && d.error) || "unavailable"; return; }
+  deviceLoaded = true;
+  el.className = "";
+  const badge = (s) => s === "active" ? `<span class="badge green">active</span>`
+    : s === "candidate" ? `<span class="badge blue">candidate</span>` : `<span class="badge gray">unlikely</span>`;
+  const accel = (d.accelerators || []).map((a) =>
+    `<tr><td><strong>${esc(a.name)}</strong></td><td class="mono">${esc(a.backend)}</td><td>${badge(a.status)}</td><td class="muted">${esc(a.note)}</td></tr>`).join("");
+  el.innerHTML = `
+    <div class="row" style="gap:24px;margin-bottom:14px">
+      <span><span class="muted">SoC</span> <span class="mono">${esc(d.soc_manufacturer)} ${esc(d.soc_model)}</span></span>
+      <span><span class="muted">CPU</span> <span class="mono">${d.cpu_cores} cores · ${esc((d.abis || [])[0] || "")}</span></span>
+      <span><span class="muted">RAM</span> <span class="mono">${(d.avail_ram_mb / 1024).toFixed(1)} / ${(d.total_ram_mb / 1024).toFixed(1)} GB free</span></span>
+    </div>
+    <table><thead><tr><th>Accelerator</th><th>Backend</th><th>Status</th><th></th></tr></thead><tbody>${accel}</tbody></table>`;
 }
 
 // Dependency-free sparkline of tok/s over recent generations (canvas 2d, no CDN).
@@ -250,6 +273,7 @@ modeSel.addEventListener("change", () => {
   $("#agentFlags").style.display = m === "agent" ? "" : "none";
   $("#visionPick").style.display = m === "vision" ? "" : "none";
   $("#speechPick").style.display = m === "speech" ? "" : "none";
+  $("#btnTalk").style.display = (m === "chat" || m === "agent") ? "" : "none";
 });
 // Segmented control drives the (hidden) select so the rest of the logic is unchanged.
 $$("#pgModeSeg .seg-btn").forEach((b) =>
@@ -280,12 +304,8 @@ $("#audioFile").addEventListener("change", (e) => {
 
 // In-app mic capture → WAV (mtmd/miniaudio decodes wav natively; no encoder dependency).
 let recState = { on: false, stream: null, ctx: null, node: null, sink: null, buffers: [], rate: 48000 };
-$("#btnRecord").addEventListener("click", async () => {
-  const btn = $("#btnRecord");
-  if (recState.on) { finishRecording(); btn.classList.remove("recording"); btn.lastChild.textContent = "Record"; return; }
-  try {
-    recState.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  } catch (err) { toast("Microphone unavailable — grant mic access", true); return; }
+async function startCapture() {
+  recState.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   recState.ctx = new AudioContext();
   recState.rate = recState.ctx.sampleRate;
   recState.buffers = [];
@@ -295,10 +315,8 @@ $("#btnRecord").addEventListener("click", async () => {
   recState.node.onaudioprocess = (e) => recState.buffers.push(new Float32Array(e.inputBuffer.getChannelData(0)));
   src.connect(recState.node); recState.node.connect(recState.sink); recState.sink.connect(recState.ctx.destination);
   recState.on = true;
-  btn.classList.add("recording"); btn.lastChild.textContent = "Stop";
-  $("#audioName").textContent = "recording…";
-});
-function finishRecording() {
+}
+function stopCapture() {
   recState.on = false;
   try { recState.node && recState.node.disconnect(); } catch (_) {}
   try { recState.stream && recState.stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
@@ -306,10 +324,38 @@ function finishRecording() {
   const pcm = new Float32Array(len); let off = 0;
   recState.buffers.forEach((b) => { pcm.set(b, off); off += b.length; });
   try { recState.ctx && recState.ctx.close(); } catch (_) {}
-  if (!len) { $("#audioName").textContent = "(nothing recorded)"; return; }
-  pickedAudio = bufToB64(encodeWav(pcm, recState.rate));
-  $("#audioName").textContent = `recording (${(len / recState.rate).toFixed(1)}s)`;
+  if (!len) return null;
+  return { b64: bufToB64(encodeWav(pcm, recState.rate)), seconds: len / recState.rate };
 }
+$("#btnRecord").addEventListener("click", async () => {
+  const btn = $("#btnRecord");
+  if (recState.on) {
+    const res = stopCapture(); btn.classList.remove("recording"); btn.lastChild.textContent = "Record";
+    if (!res) { $("#audioName").textContent = "(nothing recorded)"; return; }
+    pickedAudio = res.b64; $("#audioName").textContent = `recording (${res.seconds.toFixed(1)}s)`;
+    return;
+  }
+  try { await startCapture(); } catch (_) { toast("Microphone unavailable — grant mic access", true); return; }
+  btn.classList.add("recording"); btn.lastChild.textContent = "Stop"; $("#audioName").textContent = "recording…";
+});
+// Push-to-talk: record → transcribe on-device → drop the text into the prompt → send it to
+// the model in the current chat/agent mode. One button, speak-to-chat end to end.
+$("#btnTalk").addEventListener("click", async () => {
+  const btn = $("#btnTalk");
+  if (recState.on) {
+    const res = stopCapture(); btn.classList.remove("recording");
+    if (!res) { toast("Nothing recorded", true); return; }
+    const out = $("#pgOutput"); out.innerHTML = `<span class="spin"></span> transcribing…`;
+    const r = await window.hub.request("POST", "/v1/edge/transcribe", { audio: res.b64, prompt: "Transcribe the audio verbatim." });
+    const text = (r.json && r.json.text) || "";
+    if (!text) { out.innerHTML = `<span class="refused">${esc((r.json && r.json.error) || r.error || "transcription failed")}</span>`; return; }
+    $("#pgPrompt").value = text;
+    runPlayground();   // send the transcript to the model (chat streams / agent runs)
+    return;
+  }
+  try { await startCapture(); } catch (_) { toast("Microphone unavailable — grant mic access", true); return; }
+  btn.classList.add("recording");
+});
 function encodeWav(samples, rate) {
   const buf = new ArrayBuffer(44 + samples.length * 2), view = new DataView(buf);
   const str = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };

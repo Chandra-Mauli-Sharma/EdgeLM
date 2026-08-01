@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attention &amp; Transformers — A Beginner's Deep Dive</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0E10; --card:#14181B; --card2:#1E262B;
+    --ink:#F5F7F6; --muted:#B9C4C9; --line:#252D33;
+    --accent:#2DE3FF; --accent2:#9BFF3C; --warn:#F5D76E;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.65; font-size:17px;}
+  .wrap{max-width:860px; margin:0 auto; padding:32px 22px 90px}
+  header.hero{padding:38px 30px; border-radius:var(--radius);
+    background:linear-gradient(120deg,rgba(155,255,60,.10),rgba(45,227,255,.08)); border:1px solid var(--line); margin-bottom:26px;}
+  header.hero .kicker{color:var(--accent2); font-family:'JetBrains Mono',ui-monospace,monospace; font-weight:700; letter-spacing:.12em; text-transform:uppercase; font-size:12.5px}
+  header.hero h1{margin:.25em 0 .3em; font-size:33px; line-height:1.2}
+  header.hero p{margin:0; color:var(--muted); font-size:17px}
+  .backlink{display:inline-block; margin-bottom:20px; font-size:14px; color:var(--muted)}
+  h2{font-size:24px; margin:44px 0 12px; scroll-margin-top:20px}
+  h2 .num{color:var(--accent); font-variant-numeric:tabular-nums}
+  h3{font-size:19px; margin:26px 0 8px; color:#fff}
+  p{margin:12px 0}
+  a{color:var(--accent); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .muted{color:var(--muted)}
+  .toc{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:20px 24px; margin-bottom:10px;}
+  .toc h4{margin:0 0 10px; font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted)}
+  .toc ol{margin:0; padding-left:20px}
+  .toc li{margin:6px 0}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:22px 24px; margin:18px 0;}
+  .analogy{border-left:4px solid var(--accent2); background:var(--card2); padding:14px 18px; border-radius:0 10px 10px 0; margin:16px 0;}
+  .analogy b{color:var(--accent2)}
+  .keyrule{border-left:4px solid var(--warn); background:#241f14; padding:14px 18px; border-radius:0 10px 10px 0; margin:16px 0;}
+  .keyrule b{color:var(--warn)}
+  .edge{border-left:4px solid var(--accent); background:#0E1214; padding:12px 18px; border-radius:0 10px 10px 0; margin:16px 0; font-size:15.5px;}
+  .edge b{color:var(--accent)}
+  .term{color:#fff; font-weight:700; border-bottom:1px dotted var(--muted)}
+  code{background:#0B0E10; border:1px solid var(--line); padding:1px 7px; border-radius:6px; font-size:14.5px; color:var(--accent2)}
+  .glossary dt{font-weight:700; color:#fff; margin-top:14px}
+  .glossary dd{margin:2px 0 0; color:var(--muted)}
+  .pill{display:inline-block; font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:#1E262B; color:var(--accent); margin-bottom:8px}
+  hr{border:none; border-top:1px solid var(--line); margin:40px 0}
+  footer{color:var(--muted); font-size:14px; text-align:center; margin-top:40px}
+  .steps{counter-reset:s; padding:0; list-style:none; margin:14px 0}
+  .steps li{position:relative; padding:8px 0 8px 40px; border-bottom:1px solid var(--line)}
+  .steps li:last-child{border-bottom:none}
+  .steps li::before{counter-increment:s; content:counter(s); position:absolute; left:0; top:8px; width:26px; height:26px; border-radius:50%;
+    background:var(--accent); color:#0B0E10; font-weight:800; font-size:14px; display:flex; align-items:center; justify-content:center;}
+  figure.fig{margin:18px 0; background:var(--card2); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px}
+  figure.fig svg{display:block; width:100%; height:auto}
+  figure.fig figcaption{margin-top:8px; font-size:13.5px; color:var(--muted); text-align:center}
+  .svg-label{font:600 13px -apple-system,"Segoe UI",Roboto,sans-serif; fill:#F5F7F6}
+  .svg-sub{font:500 11px -apple-system,"Segoe UI",Roboto,sans-serif; fill:#B9C4C9}
+  .svg-big{font:700 15px -apple-system,"Segoe UI",Roboto,sans-serif; fill:#F5F7F6}
+  .quiz{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:8px 24px 24px}
+  .q{padding:18px 0; border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q p.qtext{font-weight:700; color:#fff; margin:0 0 12px}
+  .q .opt{display:block; width:100%; text-align:left; margin:7px 0; padding:11px 15px; border-radius:10px;
+    background:var(--card2); border:1px solid var(--line); color:var(--ink); font-size:15.5px; cursor:pointer; transition:.15s}
+  .q .opt:hover{border-color:var(--accent)}
+  .q .opt.correct{background:#14301f; border-color:var(--accent2); color:#c9ffe9}
+  .q .opt.wrong{background:#331717; border-color:#ff8a8a; color:#ffd6d6}
+  .q .opt:disabled{cursor:default}
+  .q .explain{margin:10px 0 0; font-size:14px; color:var(--muted); display:none}
+  .q .explain.show{display:block}
+  .q .explain b{color:var(--accent2)}
+  #scorebar{margin-top:20px; padding:14px 18px; border-radius:10px; background:var(--card2); border:1px solid var(--line); font-weight:700; text-align:center; font-size:17px}
+  #scorebar span{color:var(--accent2)}
+  .resetbtn{margin-top:14px; padding:9px 18px; border-radius:9px; background:var(--accent); color:#0B0E10; border:none; font-weight:700; cursor:pointer; font-size:14px}
+  .eq{background:#0B0E10; border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin:14px 0; color:var(--accent2); font-size:15px; overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <a class="backlink" href="learn.html">↰ Learning hub</a> &nbsp;·&nbsp; <a class="backlink" href="edge-llm-explained.html">← Back to "How a Language Model Runs on a Phone"</a>
+
+  <header class="hero">
+    <div class="kicker">Beginner deep dive · companion guide</div>
+    <h1>Attention &amp; the Transformer</h1>
+    <p>The last guide mentioned "attention" and "Q, K, V" in passing. This one opens that box slowly and carefully — no prior math needed. By the end you'll understand the engine inside every modern LLM.</p>
+  </header>
+
+  <nav class="toc">
+    <h4>What's inside</h4>
+    <ol>
+      <li><a href="#why">Why attention matters</a></li>
+      <li><a href="#vectors">Step 1: words become vectors (embeddings)</a></li>
+      <li><a href="#idea">Step 2: the core idea of attention</a></li>
+      <li><a href="#qkv">Step 3: Query, Key, Value — in plain words</a></li>
+      <li><a href="#walk">Step 4: one attention step, walked through</a></li>
+      <li><a href="#multi">Step 5: multi-head attention</a></li>
+      <li><a href="#order">Step 6: how the model knows word order</a></li>
+      <li><a href="#block">Step 7: the full Transformer block</a></li>
+      <li><a href="#output">Step 8: how the next word is chosen</a></li>
+      <li><a href="#kvtie">Tying back to the KV cache</a></li>
+      <li><a href="#quiz">Test yourself</a></li>
+      <li><a href="#glossary">Mini-glossary</a></li>
+    </ol>
+  </nav>
+
+  <!-- WHY -->
+  <h2 id="why"><span class="num">0.</span> Why attention matters</h2>
+  <p>To predict the next word, a model has to understand how words relate. In the sentence <i>"The trophy didn't fit in the suitcase because <b>it</b> was too big,"</i> what does "it" mean — the trophy or the suitcase? A human knows instantly. The model needs a way for the word "it" to <b>look at the other words</b> and figure out which one it depends on.</p>
+  <p>That mechanism is called <span class="term">attention</span>. It was introduced in a famous 2017 paper ("Attention Is All You Need") and it's the beating heart of the <span class="term">Transformer</span> — the design behind GPT, Llama, Gemma, and essentially every modern LLM. Understand attention and you understand the core of the whole field.</p>
+
+  <!-- VECTORS -->
+  <h2 id="vectors"><span class="num">1.</span> Step 1: words become vectors (embeddings)</h2>
+  <p>Computers can't do math on the letters "c-a-t." So the very first thing a model does is turn each token into a list of numbers called a <span class="term">vector</span> (also called an <span class="term">embedding</span>). A vector might be a few hundred to a few thousand numbers long.</p>
+  <p>The magic is <em>which</em> numbers. During training, the model arranges these vectors so that <b>words with similar meanings get similar numbers</b>. "Cat" and "kitten" end up close together; "cat" and "airplane" end up far apart.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The word cat is converted into a list of numbers called a vector">
+      <rect x="20" y="55" width="120" height="46" rx="10" fill="#0E1214" stroke="#252D33"/>
+      <text x="80" y="83" text-anchor="middle" class="svg-big">"cat"</text>
+      <path d="M145 78 L205 78" stroke="#2DE3FF" stroke-width="2" marker-end="url(#va)"/>
+      <defs><marker id="va" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#2DE3FF"/></marker></defs>
+      <text x="175" y="66" text-anchor="middle" class="svg-sub">embed</text>
+      <rect x="215" y="50" width="405" height="56" rx="10" fill="#14301f" stroke="#9BFF3C"/>
+      <text x="417" y="76" text-anchor="middle" class="svg-label">[ 0.12,  -0.94,  0.55,  0.03,  0.78,  … ]</text>
+      <text x="417" y="94" text-anchor="middle" class="svg-sub">a vector — the model's numeric idea of "cat"</text>
+    </svg>
+    <figcaption>Every token becomes a vector. Similar meanings → similar vectors.</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy:</b> Think of a map where every word is a pin. Related words are pinned near each other. The vector is just that pin's coordinates — except instead of 2 numbers (latitude, longitude) there are hundreds.</div>
+  <p class="muted">This is exactly the <i>embeddings</i> idea from the first guide's "where to go next" list — and it's a real EdgeLM feature (<code>/v1/embeddings</code>). Attention is what happens to these vectors next. <b>→ <a href="embeddings-explained.html">Full companion guide on embeddings</a></b>.</p>
+
+  <!-- IDEA -->
+  <h2 id="idea"><span class="num">2.</span> Step 2: the core idea of attention</h2>
+  <p>Now every word is a vector. Attention lets each word <b>update its own vector by mixing in information from the other words it cares about</b>.</p>
+  <p>Back to <i>"…because it was too big."</i> The vector for "it" is initially generic. Attention lets "it" gather meaning from "trophy" and "suitcase," weigh which one matters more, and absorb it — so afterwards, the vector for "it" quietly means "the trophy."</p>
+  <div class="keyrule"><b>The one-sentence version:</b> attention = each word looks at every other word, decides how relevant each one is, and pulls in a weighted blend of their information.</div>
+  <p>The only question left is: <em>how</em> does a word decide who's relevant, and <em>what</em> exactly does it pull in? That's where Query, Key, and Value come in.</p>
+
+  <!-- QKV -->
+  <h2 id="qkv"><span class="num">3.</span> Step 3: Query, Key, Value — in plain words</h2>
+  <p>From each word's vector, the model creates three <em>new</em> vectors by multiplying it with three sets of trained weights. They have job-titles:</p>
+  <div class="card">
+    <p><b>Query (Q)</b> — "what am I looking for?" The current word's search request.</p>
+    <p><b>Key (K)</b> — "what do I offer?" A label each word advertises about itself.</p>
+    <p><b>Value (V)</b> — "what will I hand over if you pick me?" The actual information a word contributes.</p>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 640 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Each word's vector becomes three vectors: Query, Key, and Value">
+      <rect x="16" y="62" width="150" height="46" rx="10" fill="#0E1214" stroke="#252D33"/>
+      <text x="91" y="82" text-anchor="middle" class="svg-label">word's vector</text>
+      <text x="91" y="99" text-anchor="middle" class="svg-sub">× 3 trained weights</text>
+      <path d="M168 74 L214 42" stroke="#2DE3FF" stroke-width="2" marker-end="url(#qk)"/>
+      <path d="M168 85 L214 85" stroke="#2DE3FF" stroke-width="2" marker-end="url(#qk)"/>
+      <path d="M168 96 L214 128" stroke="#2DE3FF" stroke-width="2" marker-end="url(#qk)"/>
+      <defs><marker id="qk" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#2DE3FF"/></marker></defs>
+      <rect x="216" y="20" width="408" height="40" rx="9" fill="#0E1214" stroke="#9BFF3C"/><text x="236" y="45" class="svg-label">Q</text><text x="262" y="45" class="svg-sub">Query — "what am I looking for?"</text>
+      <rect x="216" y="65" width="408" height="40" rx="9" fill="#0E1214" stroke="#9BFF3C"/><text x="236" y="90" class="svg-label">K</text><text x="262" y="90" class="svg-sub">Key — "what do I offer?" (my label)</text>
+      <rect x="216" y="110" width="408" height="40" rx="9" fill="#0E1214" stroke="#9BFF3C"/><text x="236" y="135" class="svg-label">V</text><text x="262" y="135" class="svg-sub">Value — "what I hand over if picked"</text>
+    </svg>
+    <figcaption>Every word turns its vector into three role-vectors. Queries match Keys; the winners' Values get pulled in.</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy — a library search:</b> Your <b>Query</b> is what you type into the search box. Each book has a <b>Key</b> on its spine (its label). You compare your query to every spine to see how well it matches. Then from the best-matching books you take the <b>Value</b> — the actual contents inside. Attention does this for every word at once.</div>
+  <p>So each word issues a Query, every word offers a Key and a Value, and the matching between Queries and Keys decides how much of each Value gets pulled in.</p>
+
+  <!-- WALK -->
+  <h2 id="walk"><span class="num">4.</span> Step 4: one attention step, walked through</h2>
+  <p>Here's the whole thing for a single word, start to finish. Don't worry about the formulas — read the plain-English label on each step.</p>
+  <ul class="steps">
+    <li><b>Make Q, K, V.</b> Turn each word's vector into its Query, Key, and Value vectors.</li>
+    <li><b>Score.</b> Compare this word's Query against <em>every</em> word's Key. A closer match = a higher score. (The comparison is a "dot product" — just a number saying how aligned two vectors are.)</li>
+    <li><b>Normalize into weights.</b> Push all the scores through <span class="term">softmax</span>, which turns them into percentages that add up to 100%. Now you have "pay 70% attention to this word, 20% to that one…"</li>
+    <li><b>Blend the Values.</b> Take each word's Value, multiply by its weight, and add them all up. That weighted blend is the word's new, context-aware vector.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 640 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The word it sends a query, scores each other word, turns scores to weights, and blends their values">
+      <text x="20" y="24" class="svg-sub">Query from the word "it" is compared to each word's Key → score → weight (%):</text>
+      <!-- rows -->
+      <g>
+        <rect x="20" y="40" width="120" height="34" rx="8" fill="#0E1214" stroke="#252D33"/><text x="80" y="62" text-anchor="middle" class="svg-label">trophy</text>
+        <rect x="20" y="82" width="120" height="34" rx="8" fill="#0E1214" stroke="#252D33"/><text x="80" y="104" text-anchor="middle" class="svg-label">suitcase</text>
+        <rect x="20" y="124" width="120" height="34" rx="8" fill="#0E1214" stroke="#252D33"/><text x="80" y="146" text-anchor="middle" class="svg-label">big</text>
+      </g>
+      <!-- weight bars -->
+      <rect x="200" y="44" width="300" height="26" rx="6" fill="#0B0E10" stroke="#252D33"/><rect x="200" y="44" width="210" height="26" rx="6" fill="#9BFF3C"/><text x="515" y="62" class="svg-label">70%</text>
+      <rect x="200" y="86" width="300" height="26" rx="6" fill="#0B0E10" stroke="#252D33"/><rect x="200" y="86" width="60" height="26" rx="6" fill="#2DE3FF"/><text x="515" y="104" class="svg-label">20%</text>
+      <rect x="200" y="128" width="300" height="26" rx="6" fill="#0B0E10" stroke="#252D33"/><rect x="200" y="128" width="30" height="26" rx="6" fill="#2DE3FF"/><text x="515" y="146" class="svg-label">10%</text>
+      <text x="200" y="188" class="svg-sub">Blend the Values by these weights → "it" now mostly means "trophy."</text>
+    </svg>
+    <figcaption>"it" pays 70% attention to "trophy" — so it absorbs the trophy's meaning.</figcaption>
+  </figure>
+  <p>That's <span class="term">self-attention</span>: every word in the sentence does this at the same time, each ending up with a richer vector that "knows" about its context.</p>
+  <p class="muted">For the curious, the entire operation is one tidy formula — but every symbol in it is a step you just read:</p>
+  <div class="eq">Attention(Q, K, V) = softmax( Q·Kᵀ / √d ) · V</div>
+  <p class="muted">Q·Kᵀ is the scoring, √d just keeps the numbers from getting too large, softmax makes weights, and ·V blends the Values. That's it.</p>
+
+  <!-- MULTI -->
+  <h2 id="multi"><span class="num">5.</span> Step 5: multi-head attention</h2>
+  <p>One round of attention can only focus on one kind of relationship at a time. But language has many at once: <i>who did what</i>, <i>which adjective describes which noun</i>, <i>what "it" refers to</i>. So models run several attention operations in parallel, called <span class="term">heads</span>.</p>
+  <p>Each head has its own Q, K, V weights and learns to notice a different pattern. Their results are then combined. This is <span class="term">multi-head attention</span>.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Several attention heads run in parallel and their results are combined">
+      <rect x="20" y="55" width="90" height="42" rx="9" fill="#0E1214" stroke="#252D33"/><text x="65" y="81" text-anchor="middle" class="svg-sub">words in</text>
+      <g>
+        <rect x="160" y="18" width="150" height="30" rx="8" fill="#1E262B" stroke="#2DE3FF"/><text x="235" y="38" text-anchor="middle" class="svg-sub">head 1 · grammar</text>
+        <rect x="160" y="60" width="150" height="30" rx="8" fill="#1E262B" stroke="#2DE3FF"/><text x="235" y="80" text-anchor="middle" class="svg-sub">head 2 · "it" refers to…</text>
+        <rect x="160" y="102" width="150" height="30" rx="8" fill="#1E262B" stroke="#2DE3FF"/><text x="235" y="122" text-anchor="middle" class="svg-sub">head 3 · adjectives</text>
+      </g>
+      <path d="M112 76 L160 33" stroke="#2DE3FF" stroke-width="1.5" marker-end="url(#mh)"/>
+      <path d="M112 76 L160 75" stroke="#2DE3FF" stroke-width="1.5" marker-end="url(#mh)"/>
+      <path d="M112 76 L160 117" stroke="#2DE3FF" stroke-width="1.5" marker-end="url(#mh)"/>
+      <defs><marker id="mh" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#2DE3FF"/></marker></defs>
+      <path d="M310 33 L400 70" stroke="#9BFF3C" stroke-width="1.5" marker-end="url(#mh2)"/>
+      <path d="M310 75 L400 75" stroke="#9BFF3C" stroke-width="1.5" marker-end="url(#mh2)"/>
+      <path d="M310 117 L400 80" stroke="#9BFF3C" stroke-width="1.5" marker-end="url(#mh2)"/>
+      <defs><marker id="mh2" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#9BFF3C"/></marker></defs>
+      <rect x="405" y="56" width="150" height="40" rx="9" fill="#14301f" stroke="#9BFF3C"/><text x="480" y="81" text-anchor="middle" class="svg-sub">combined result</text>
+    </svg>
+    <figcaption>Different heads catch different relationships; their views are merged.</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy:</b> Several proofreaders read the same sentence — one checks grammar, one tracks who "it" refers to, one watches the adjectives. You pool their notes to fully understand the sentence.</div>
+
+  <!-- ORDER -->
+  <h2 id="order"><span class="num">6.</span> Step 6: how the model knows word order</h2>
+  <p>There's a subtle gap. Attention, on its own, treats a sentence like a <em>bag</em> of words — it has no built-in sense of order. But "dog bites man" and "man bites dog" are very different!</p>
+  <p>The fix is <span class="term">positional encoding</span>: before attention, the model adds a little "position signal" to each word's vector — a numeric stamp saying "I'm word #1," "I'm word #2," and so on. Now attention can tell where each word sits.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 130" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Each word vector gets a position number added so word order is preserved">
+      <g>
+        <rect x="30" y="40" width="90" height="40" rx="9" fill="#0E1214" stroke="#252D33"/><text x="75" y="65" text-anchor="middle" class="svg-label">dog</text><text x="75" y="98" text-anchor="middle" class="svg-sub" fill="#9BFF3C">+ pos #1</text>
+        <rect x="140" y="40" width="90" height="40" rx="9" fill="#0E1214" stroke="#252D33"/><text x="185" y="65" text-anchor="middle" class="svg-label">bites</text><text x="185" y="98" text-anchor="middle" class="svg-sub" fill="#9BFF3C">+ pos #2</text>
+        <rect x="250" y="40" width="90" height="40" rx="9" fill="#0E1214" stroke="#252D33"/><text x="295" y="65" text-anchor="middle" class="svg-label">man</text><text x="295" y="98" text-anchor="middle" class="svg-sub" fill="#9BFF3C">+ pos #3</text>
+      </g>
+      <text x="380" y="55" class="svg-sub">the position stamp is why</text>
+      <text x="380" y="74" class="svg-sub" fill="#F5D76E">"dog bites man" ≠ "man bites dog"</text>
+    </svg>
+    <figcaption>A position stamp is added to each word vector, so the model can't mix up word order.</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy:</b> Numbered seats at a theater. The people (words) are the same, but the seat numbers (positions) let everyone tell who's sitting where.</div>
+
+  <!-- BLOCK -->
+  <h2 id="block"><span class="num">7.</span> Step 7: the full Transformer block</h2>
+  <p>Attention is the star, but a full <span class="term">Transformer block</span> wraps it with a few helpers. Stacking many of these blocks (modern models have dozens) is what makes an LLM. Each block does:</p>
+  <div class="card">
+    <p><b>1 · Multi-head attention</b> — words share context (everything above).</p>
+    <p><b>2 · A feed-forward network</b> — a small standalone step applied to each word to "think" about what it just gathered. This is where a lot of the model's raw knowledge lives.</p>
+    <p><b>3 · Residual connections</b> — each step <em>adds</em> its result on top of the input instead of replacing it, so nothing important gets lost as data flows through many layers.</p>
+    <p><b>4 · Layer normalization</b> — a tidy-up that keeps the numbers in a healthy range so training stays stable.</p>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 640 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A Transformer block: attention then feed-forward, each with add and normalize, stacked many times">
+      <rect x="60" y="20" width="230" height="40" rx="9" fill="#1E262B" stroke="#2DE3FF"/><text x="175" y="45" text-anchor="middle" class="svg-label">Multi-head attention</text>
+      <rect x="60" y="72" width="230" height="24" rx="7" fill="#0E1214" stroke="#252D33"/><text x="175" y="89" text-anchor="middle" class="svg-sub">add + normalize</text>
+      <rect x="60" y="108" width="230" height="40" rx="9" fill="#1E262B" stroke="#9BFF3C"/><text x="175" y="133" text-anchor="middle" class="svg-label">Feed-forward network</text>
+      <path d="M175 60 L175 72" stroke="#B9C4C9" stroke-width="1.5"/><path d="M175 96 L175 108" stroke="#B9C4C9" stroke-width="1.5"/>
+      <text x="360" y="55" class="svg-sub">= one block</text>
+      <g opacity="0.85">
+        <rect x="440" y="18" width="150" height="20" rx="5" fill="#14181B" stroke="#252D33"/><text x="515" y="33" text-anchor="middle" class="svg-sub">block 1</text>
+        <rect x="440" y="44" width="150" height="20" rx="5" fill="#14181B" stroke="#252D33"/><text x="515" y="59" text-anchor="middle" class="svg-sub">block 2</text>
+        <rect x="440" y="70" width="150" height="20" rx="5" fill="#14181B" stroke="#252D33"/><text x="515" y="85" text-anchor="middle" class="svg-sub">block 3 …</text>
+        <rect x="440" y="96" width="150" height="20" rx="5" fill="#14181B" stroke="#252D33"/><text x="515" y="111" text-anchor="middle" class="svg-sub">block N</text>
+      </g>
+      <text x="360" y="120" class="svg-sub">stack dozens →</text>
+    </svg>
+    <figcaption>One block = attention + feed-forward (each with add &amp; normalize). Stack many to build an LLM.</figcaption>
+  </figure>
+
+  <!-- OUTPUT -->
+  <h2 id="output"><span class="num">8.</span> Step 8: how the next word is chosen</h2>
+  <p>After the data flows through all the blocks, the model has a final, deeply-informed vector for the most recent position. One last step turns that into an actual next word:</p>
+  <ul class="steps">
+    <li>The final vector is compared against every word in the model's vocabulary, producing a score for each possible next token.</li>
+    <li><span class="term">Softmax</span> (the same normalizer from before) turns those scores into probabilities — e.g. "big" 61%, "heavy" 22%, "large" 9%, …</li>
+    <li>The model picks from that distribution. Pick the top one every time for safe, predictable text; allow some randomness (the <span class="term">temperature</span> setting) for more creative text.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 640 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The final vector is scored against the vocabulary and softmax turns it into next-word probabilities">
+      <rect x="16" y="58" width="120" height="46" rx="10" fill="#0E1214" stroke="#252D33"/><text x="76" y="78" text-anchor="middle" class="svg-label">final vector</text><text x="76" y="95" text-anchor="middle" class="svg-sub">after all blocks</text>
+      <path d="M138 81 L180 81" stroke="#2DE3FF" stroke-width="2" marker-end="url(#ov)"/>
+      <defs><marker id="ov" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#2DE3FF"/></marker></defs>
+      <rect x="182" y="58" width="118" height="46" rx="10" fill="#0E1214" stroke="#F5D76E"/><text x="241" y="78" text-anchor="middle" class="svg-label">softmax</text><text x="241" y="95" text-anchor="middle" class="svg-sub">over vocabulary</text>
+      <path d="M302 81 L344 81" stroke="#9BFF3C" stroke-width="2" marker-end="url(#ov2)"/>
+      <defs><marker id="ov2" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#9BFF3C"/></marker></defs>
+      <rect x="360" y="40" width="180" height="20" rx="5" fill="#0B0E10" stroke="#252D33"/><rect x="360" y="40" width="122" height="20" rx="5" fill="#9BFF3C"/><text x="370" y="55" class="svg-sub" fill="#0B0E10">big</text><text x="546" y="55" text-anchor="end" class="svg-sub">61%</text>
+      <rect x="360" y="66" width="180" height="20" rx="5" fill="#0B0E10" stroke="#252D33"/><rect x="360" y="66" width="46" height="20" rx="5" fill="#2DE3FF"/><text x="370" y="81" class="svg-sub" fill="#0B0E10">heavy</text><text x="546" y="81" text-anchor="end" class="svg-sub">22%</text>
+      <rect x="360" y="92" width="180" height="20" rx="5" fill="#0B0E10" stroke="#252D33"/><rect x="360" y="92" width="22" height="20" rx="5" fill="#2DE3FF"/><text x="388" y="107" class="svg-sub">large</text><text x="546" y="107" text-anchor="end" class="svg-sub">9%</text>
+      <text x="360" y="132" class="svg-sub">pick top = safe · add randomness (temperature) = creative</text>
+    </svg>
+    <figcaption>The final vector becomes probabilities over every possible next word; the model picks one, then repeats.</figcaption>
+  </figure>
+  <p>Then the chosen word is fed back in and the whole process repeats for the next word. That "one token at a time" loop is exactly the behavior the first guide built everything around.</p>
+
+  <!-- KV TIE -->
+  <h2 id="kvtie"><span class="num">9.</span> Tying back to the KV cache</h2>
+  <p>Now the KV cache from the first guide should click completely. Notice that when generating each new word, every <em>earlier</em> word's <b>Key</b> and <b>Value</b> don't change — they only depend on that word, not on the new one being written.</p>
+  <div class="edge"><b>So:</b> instead of recomputing the K and V for the whole sentence every step, the model computes each word's K and V <em>once</em> and stores them — the KV cache. Only the newest word needs fresh Q, K, V. That's why the cache saves so much work, and why "paged-KV" (storing it efficiently) matters on a memory-tight device.</div>
+
+  <hr>
+
+  <!-- QUIZ -->
+  <h2 id="quiz"><span class="num">10.</span> Test yourself</h2>
+  <p class="muted">Pick an answer and it'll explain why. Score updates as you go.</p>
+  <div class="quiz" id="quiz">
+    <div class="q" data-correct="1">
+      <p class="qtext">1. What is an embedding?</p>
+      <button class="opt">A compressed image file</button>
+      <button class="opt">A list of numbers (vector) representing a token's meaning</button>
+      <button class="opt">The name of a chip inside a phone</button>
+      <p class="explain"><b>A vector.</b> Each token becomes a list of numbers arranged so similar meanings sit close together.</p>
+    </div>
+    <div class="q" data-correct="0">
+      <p class="qtext">2. In one sentence, what does attention let a word do?</p>
+      <button class="opt">Look at other words and pull in a weighted blend of their information</button>
+      <button class="opt">Delete words it doesn't like</button>
+      <button class="opt">Translate the sentence into another language</button>
+      <p class="explain"><b>Correct.</b> Each word scores every other word's relevance, then absorbs a weighted mix of their Values.</p>
+    </div>
+    <div class="q" data-correct="2">
+      <p class="qtext">3. Which is the best plain-English match?</p>
+      <button class="opt">Query = the book's contents</button>
+      <button class="opt">Key = what you type in the search box</button>
+      <button class="opt">Value = the information a word hands over if chosen</button>
+      <p class="explain"><b>Value = the contents handed over.</b> Query is the search request; Key is the label being matched against.</p>
+    </div>
+    <div class="q" data-correct="1">
+      <p class="qtext">4. What does softmax do in attention?</p>
+      <button class="opt">Picks the single highest-scoring word and ignores the rest</button>
+      <button class="opt">Turns raw scores into weights (percentages) that add up to 100%</button>
+      <button class="opt">Shrinks the model file</button>
+      <p class="explain"><b>Turns scores into weights.</b> Those weights say how much attention to pay to each word.</p>
+    </div>
+    <div class="q" data-correct="2">
+      <p class="qtext">5. Why use multiple attention heads?</p>
+      <button class="opt">To make the model file bigger on purpose</button>
+      <button class="opt">Because one head is broken and needs a backup</button>
+      <button class="opt">So different heads can capture different kinds of relationships at once</button>
+      <p class="explain"><b>Different relationships.</b> One head might track grammar, another what "it" refers to, and so on — then they're combined.</p>
+    </div>
+    <div class="q" data-correct="0">
+      <p class="qtext">6. Why does the model need positional encoding?</p>
+      <button class="opt">Attention alone ignores word order, so position must be added in</button>
+      <button class="opt">To make the text colorful</button>
+      <button class="opt">To connect to the internet</button>
+      <p class="explain"><b>Word order.</b> Without a position signal, "dog bites man" and "man bites dog" would look the same to attention.</p>
+    </div>
+    <div class="q" data-correct="1">
+      <p class="qtext">7. Why can the KV cache save so much work?</p>
+      <button class="opt">Because it deletes old words</button>
+      <button class="opt">Because earlier words' Keys and Values don't change, so they're computed once and reused</button>
+      <button class="opt">Because it runs the model in the cloud</button>
+      <p class="explain"><b>Reused, not recomputed.</b> Only the newest token needs fresh Q, K, V; the rest are already stored.</p>
+    </div>
+    <div id="scorebar">Score: <span id="score">0</span> / 7</div>
+    <button class="resetbtn" id="reset">Reset quiz</button>
+  </div>
+
+  <hr>
+
+  <!-- GLOSSARY -->
+  <h2 id="glossary">Mini-glossary</h2>
+  <dl class="glossary">
+    <dt>Vector / embedding</dt><dd>A list of numbers representing a token's meaning; similar meanings sit close together.</dd>
+    <dt>Attention</dt><dd>Each word looks at every other word and absorbs a weighted blend of their information.</dd>
+    <dt>Self-attention</dt><dd>Attention where words in the same sentence attend to each other.</dd>
+    <dt>Query / Key / Value</dt><dd>Q = the search request; K = a word's advertised label; V = the info a word contributes.</dd>
+    <dt>Softmax</dt><dd>Turns a set of raw scores into weights that add up to 100%.</dd>
+    <dt>Multi-head attention</dt><dd>Several attention operations in parallel, each catching a different relationship.</dd>
+    <dt>Positional encoding</dt><dd>A position signal added to each word so the model knows word order.</dd>
+    <dt>Feed-forward network</dt><dd>A per-word step inside each block where much of the model's knowledge lives.</dd>
+    <dt>Residual connection</dt><dd>Adding a step's output to its input so information isn't lost across many layers.</dd>
+    <dt>Transformer block</dt><dd>Attention + feed-forward (plus add &amp; normalize); stacked many times to build an LLM.</dd>
+    <dt>Temperature</dt><dd>A knob for how random the next-word choice is — low = safe, high = creative.</dd>
+  </dl>
+
+  <footer>
+    Companion to "How a Language Model Runs on a Phone" · made for the EdgeLM project
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  var answered = {};
+  function refreshScore(){
+    var n = Object.values(answered).filter(Boolean).length;
+    document.getElementById('score').textContent = n;
+    if(n === 7){ document.getElementById('scorebar').innerHTML = 'Perfect — <span>7 / 7</span>. You understand the Transformer’s engine. 🎉'; }
+  }
+  document.querySelectorAll('#quiz .q').forEach(function(q, qi){
+    var correct = parseInt(q.getAttribute('data-correct'), 10);
+    var opts = q.querySelectorAll('.opt');
+    var explain = q.querySelector('.explain');
+    opts.forEach(function(opt, i){
+      opt.addEventListener('click', function(){
+        if(q.dataset.done) return;
+        q.dataset.done = '1';
+        opts.forEach(function(o){ o.disabled = true; });
+        if(i === correct){ opt.classList.add('correct'); answered[qi] = true; }
+        else { opt.classList.add('wrong'); opts[correct].classList.add('correct'); answered[qi] = false; }
+        explain.classList.add('show');
+        refreshScore();
+      });
+    });
+  });
+  document.getElementById('reset').addEventListener('click', function(){
+    answered = {};
+    document.querySelectorAll('#quiz .q').forEach(function(q){
+      delete q.dataset.done;
+      q.querySelectorAll('.opt').forEach(function(o){ o.disabled = false; o.classList.remove('correct','wrong'); });
+      q.querySelector('.explain').classList.remove('show');
+    });
+    document.getElementById('scorebar').innerHTML = 'Score: <span id="score">0</span> / 7';
+  });
+})();
+</script>
+</body>
+</html>

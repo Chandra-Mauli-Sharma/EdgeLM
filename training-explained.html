@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How Training Works — A Beginner's Deep Dive</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0E10; --card:#14181B; --card2:#1E262B;
+    --ink:#F5F7F6; --muted:#B9C4C9; --line:#252D33;
+    --accent:#2DE3FF; --accent2:#9BFF3C; --warn:#F5D76E;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.65; font-size:17px;}
+  .wrap{max-width:860px; margin:0 auto; padding:32px 22px 90px}
+  header.hero{padding:38px 30px; border-radius:var(--radius);
+    background:linear-gradient(120deg,rgba(155,255,60,.10),rgba(45,227,255,.08)); border:1px solid var(--line); margin-bottom:26px;}
+  header.hero .kicker{color:var(--accent2); font-family:'JetBrains Mono',ui-monospace,monospace; font-weight:700; letter-spacing:.12em; text-transform:uppercase; font-size:12.5px}
+  header.hero h1{margin:.25em 0 .3em; font-size:33px; line-height:1.2}
+  header.hero p{margin:0; color:var(--muted); font-size:17px}
+  .backlink{display:inline-block; margin-bottom:20px; font-size:14px; color:var(--muted)}
+  h2{font-size:24px; margin:44px 0 12px; scroll-margin-top:20px}
+  h2 .num{color:var(--accent); font-variant-numeric:tabular-nums}
+  h3{font-size:19px; margin:26px 0 8px; color:#fff}
+  p{margin:12px 0}
+  a{color:var(--accent); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .muted{color:var(--muted)}
+  .toc{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:20px 24px; margin-bottom:10px;}
+  .toc h4{margin:0 0 10px; font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted)}
+  .toc ol{margin:0; padding-left:20px}
+  .toc li{margin:6px 0}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:22px 24px; margin:18px 0;}
+  .analogy{border-left:4px solid var(--accent2); background:var(--card2); padding:14px 18px; border-radius:0 10px 10px 0; margin:16px 0;}
+  .analogy b{color:var(--accent2)}
+  .keyrule{border-left:4px solid var(--warn); background:#241f14; padding:14px 18px; border-radius:0 10px 10px 0; margin:16px 0;}
+  .keyrule b{color:var(--warn)}
+  .edge{border-left:4px solid var(--accent); background:#0E1214; padding:12px 18px; border-radius:0 10px 10px 0; margin:16px 0; font-size:15.5px;}
+  .edge b{color:var(--accent)}
+  .term{color:#fff; font-weight:700; border-bottom:1px dotted var(--muted)}
+  code{background:#0B0E10; border:1px solid var(--line); padding:1px 7px; border-radius:6px; font-size:14.5px; color:var(--accent2)}
+  .glossary dt{font-weight:700; color:#fff; margin-top:14px}
+  .glossary dd{margin:2px 0 0; color:var(--muted)}
+  .pill{display:inline-block; font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:#1E262B; color:var(--accent); margin-bottom:8px}
+  hr{border:none; border-top:1px solid var(--line); margin:40px 0}
+  footer{color:var(--muted); font-size:14px; text-align:center; margin-top:40px}
+  .steps{counter-reset:s; padding:0; list-style:none; margin:14px 0}
+  .steps li{position:relative; padding:8px 0 8px 40px; border-bottom:1px solid var(--line)}
+  .steps li:last-child{border-bottom:none}
+  .steps li::before{counter-increment:s; content:counter(s); position:absolute; left:0; top:8px; width:26px; height:26px; border-radius:50%;
+    background:var(--accent); color:#0B0E10; font-weight:800; font-size:14px; display:flex; align-items:center; justify-content:center;}
+  figure.fig{margin:18px 0; background:var(--card2); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px}
+  figure.fig svg{display:block; width:100%; height:auto}
+  figure.fig figcaption{margin-top:8px; font-size:13.5px; color:var(--muted); text-align:center}
+  .svg-label{font:600 13px -apple-system,"Segoe UI",Roboto,sans-serif; fill:#F5F7F6}
+  .svg-sub{font:500 11px -apple-system,"Segoe UI",Roboto,sans-serif; fill:#B9C4C9}
+  .svg-big{font:700 15px -apple-system,"Segoe UI",Roboto,sans-serif; fill:#F5F7F6}
+  .quiz{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:8px 24px 24px}
+  .q{padding:18px 0; border-bottom:1px solid var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q p.qtext{font-weight:700; color:#fff; margin:0 0 12px}
+  .q .opt{display:block; width:100%; text-align:left; margin:7px 0; padding:11px 15px; border-radius:10px;
+    background:var(--card2); border:1px solid var(--line); color:var(--ink); font-size:15.5px; cursor:pointer; transition:.15s}
+  .q .opt:hover{border-color:var(--accent)}
+  .q .opt.correct{background:#14301f; border-color:var(--accent2); color:#c9ffe9}
+  .q .opt.wrong{background:#331717; border-color:#ff8a8a; color:#ffd6d6}
+  .q .opt:disabled{cursor:default}
+  .q .explain{margin:10px 0 0; font-size:14px; color:var(--muted); display:none}
+  .q .explain.show{display:block}
+  .q .explain b{color:var(--accent2)}
+  #scorebar{margin-top:20px; padding:14px 18px; border-radius:10px; background:var(--card2); border:1px solid var(--line); font-weight:700; text-align:center; font-size:17px}
+  #scorebar span{color:var(--accent2)}
+  .resetbtn{margin-top:14px; padding:9px 18px; border-radius:9px; background:var(--accent); color:#0B0E10; border:none; font-weight:700; cursor:pointer; font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <a class="backlink" href="learn.html">↰ Learning hub</a> &nbsp;·&nbsp; <a class="backlink" href="fine-tuning-and-lora-explained.html">← Back to "Fine-tuning &amp; LoRA"</a>
+
+  <header class="hero">
+    <div class="kicker">Beginner deep dive · guide 5 of the set</div>
+    <h1>How Training Actually Works</h1>
+    <p>Every other guide is about <em>using</em> a finished model. This one shows where those billions of weights come from — the surprisingly simple loop of guess, measure, adjust, repeat. A little more math-flavored, but still no equations required.</p>
+  </header>
+
+  <nav class="toc">
+    <h4>What's inside</h4>
+    <ol>
+      <li><a href="#why">Where do the weights come from?</a></li>
+      <li><a href="#goal">The goal in one picture</a></li>
+      <li><a href="#loss">Measuring "how wrong" — the loss</a></li>
+      <li><a href="#loop">The core training loop</a></li>
+      <li><a href="#gd">Gradient descent: rolling downhill</a></li>
+      <li><a href="#lr">The learning rate (step size)</a></li>
+      <li><a href="#backprop">Backpropagation: who's to blame?</a></li>
+      <li><a href="#epochs">Epochs, batches &amp; data</a></li>
+      <li><a href="#overfit">Overfitting vs generalizing</a></li>
+      <li><a href="#connect">How this connects to everything else</a></li>
+      <li><a href="#quiz">Test yourself</a></li>
+      <li><a href="#glossary">Mini-glossary</a></li>
+    </ol>
+  </nav>
+
+  <!-- WHY -->
+  <h2 id="why"><span class="num">0.</span> Where do the weights come from?</h2>
+  <p>All along we've said a model <em>is</em> its billions of <span class="term">weights</span> — the numbers that hold its knowledge. But a fresh, untrained model starts with those numbers set to <b>random junk</b>. It knows nothing; its answers are gibberish.</p>
+  <p><span class="term">Training</span> is the process that turns that random junk into a useful model, by showing it mountains of examples and slowly correcting it. Astonishingly, the whole thing rests on one simple loop repeated billions of times. That loop is this guide.</p>
+
+  <!-- GOAL -->
+  <h2 id="goal"><span class="num">1.</span> The goal in one picture</h2>
+  <p>Training has one job: find the setting of all the weights that makes the model's predictions match the real answers as closely as possible.</p>
+  <div class="analogy"><b>Analogy:</b> A giant mixing board with billions of knobs (the weights). At first they're set randomly and the sound is noise. Training is patiently turning each knob a hair at a time until the music comes out right. Nobody sets the knobs by hand — a rule does it automatically, which is what the rest of this guide explains.</div>
+
+  <!-- LOSS -->
+  <h2 id="loss"><span class="num">2.</span> Measuring "how wrong" — the loss</h2>
+  <p>To improve, the model first needs to know how badly it's doing. We give it an example where we know the correct answer, let it predict, and compare. A single number captures the gap between its guess and the truth: the <span class="term">loss</span> (also called error or cost).</p>
+  <ul class="steps">
+    <li><b>Big loss</b> = very wrong.</li>
+    <li><b>Small loss</b> = nearly right.</li>
+    <li><b>Zero loss</b> = perfect on that example.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 640 130" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The loss is the gap between the model's prediction and the true answer">
+      <rect x="16" y="42" width="170" height="46" rx="10" fill="#0E1214" stroke="#252D33"/><text x="101" y="62" text-anchor="middle" class="svg-label">model's guess</text><text x="101" y="79" text-anchor="middle" class="svg-sub">"mat" 40%</text>
+      <rect x="454" y="42" width="170" height="46" rx="10" fill="#0E1214" stroke="#9BFF3C"/><text x="539" y="62" text-anchor="middle" class="svg-label">true answer</text><text x="539" y="79" text-anchor="middle" class="svg-sub">"mat" 100%</text>
+      <path d="M190 65 L450 65" stroke="#F5D76E" stroke-width="2" stroke-dasharray="5 4"/>
+      <text x="320" y="45" text-anchor="middle" class="svg-sub" fill="#F5D76E">the gap = loss</text>
+      <text x="320" y="88" text-anchor="middle" class="svg-sub">big gap = big loss · no gap = zero loss</text>
+    </svg>
+    <figcaption>Loss is just one number for the gap between guess and truth. Training's whole job: shrink it.</figcaption>
+  </figure>
+  <p>The entire aim of training becomes crisp: <b>make the loss as small as possible</b>. Everything else is just <em>how</em>.</p>
+
+  <!-- LOOP -->
+  <h2 id="loop"><span class="num">3.</span> The core training loop</h2>
+  <p>Here's the whole engine. It's just four steps, run over and over — millions or billions of times.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The training loop: predict, measure loss, adjust weights, repeat">
+      <rect x="30" y="65" width="120" height="46" rx="10" fill="#0E1214" stroke="#2DE3FF"/><text x="90" y="85" text-anchor="middle" class="svg-label">1 · Predict</text><text x="90" y="102" text-anchor="middle" class="svg-sub">on an example</text>
+      <path d="M152 88 L192 88" stroke="#2DE3FF" stroke-width="2" marker-end="url(#t1)"/>
+      <defs><marker id="t1" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#2DE3FF"/></marker></defs>
+      <rect x="194" y="65" width="120" height="46" rx="10" fill="#0E1214" stroke="#F5D76E"/><text x="254" y="85" text-anchor="middle" class="svg-label">2 · Measure</text><text x="254" y="102" text-anchor="middle" class="svg-sub">the loss</text>
+      <path d="M316 88 L356 88" stroke="#2DE3FF" stroke-width="2" marker-end="url(#t1)"/>
+      <rect x="358" y="65" width="120" height="46" rx="10" fill="#0E1214" stroke="#9BFF3C"/><text x="418" y="85" text-anchor="middle" class="svg-label">3 · Adjust</text><text x="418" y="102" text-anchor="middle" class="svg-sub">nudge weights</text>
+      <path d="M480 88 L520 88" stroke="#2DE3FF" stroke-width="2" marker-end="url(#t1)"/>
+      <rect x="522" y="65" width="96" height="46" rx="10" fill="#0E1214" stroke="#252D33"/><text x="570" y="85" text-anchor="middle" class="svg-label">4 · Repeat</text>
+      <path d="M570 65 C570 30, 90 30, 90 63" fill="none" stroke="#9BFF3C" stroke-width="1.6" marker-end="url(#t2)"/>
+      <defs><marker id="t2" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#9BFF3C"/></marker></defs>
+      <text x="330" y="24" text-anchor="middle" class="svg-sub">…again, with the next example</text>
+    </svg>
+    <figcaption>Predict → measure the loss → nudge every weight to reduce it → repeat. That's training.</figcaption>
+  </figure>
+  <p>Steps 1 and 2 are easy to picture. The magic is in step 3: <em>how</em> do you nudge billions of weights in the right direction? Two ideas make it work — <b>gradient descent</b> and <b>backpropagation</b>.</p>
+
+  <!-- GRADIENT DESCENT -->
+  <h2 id="gd"><span class="num">4.</span> Gradient descent: rolling downhill</h2>
+  <p>Picture the loss as a landscape of hills and valleys. Your current weights put you somewhere on it, at some height (your loss). You want to reach the <b>lowest point</b> — the smallest loss.</p>
+  <p>You can't see the whole map, but you <em>can</em> feel the slope right under your feet: which way is downhill. So you take a small step downhill, then feel again, step again. Keep going and you descend into a valley. That's <span class="term">gradient descent</span> — "gradient" is just the fancy word for slope.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A ball rolling down a curved valley toward the lowest point, which is the minimum loss">
+      <path d="M30 40 Q200 240 320 150 Q440 70 610 40" fill="none" stroke="#252D33" stroke-width="3"/>
+      <path d="M30 40 Q200 240 320 150 Q440 70 610 40 L610 190 L30 190 Z" fill="#0E1214" opacity="0.5"/>
+      <circle cx="95" cy="88" r="11" fill="#F5D76E"/><text x="95" y="70" text-anchor="middle" class="svg-sub">start (high loss)</text>
+      <circle cx="180" cy="150" r="9" fill="#2DE3FF" opacity="0.8"/>
+      <circle cx="255" cy="168" r="9" fill="#2DE3FF" opacity="0.9"/>
+      <circle cx="320" cy="150" r="11" fill="#9BFF3C"/><text x="320" y="182" text-anchor="middle" class="svg-sub">lowest loss = goal</text>
+      <text x="470" y="70" class="svg-sub">each step follows</text><text x="470" y="86" class="svg-sub">the downhill slope</text>
+    </svg>
+    <figcaption>Feel the slope, step downhill, repeat — until you settle at the bottom (minimum loss).</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy:</b> A ball in a bowl rolls to the bottom on its own. Gradient descent rolls the weights toward the setting with the least error.</div>
+
+  <!-- LEARNING RATE -->
+  <h2 id="lr"><span class="num">5.</span> The learning rate (step size)</h2>
+  <p>How big should each downhill step be? That's the <span class="term">learning rate</span>, one of the most important dials in all of machine learning.</p>
+  <ul class="steps">
+    <li><b>Too big</b> — you leap over the valley and bounce around, never settling (or fly off entirely).</li>
+    <li><b>Too small</b> — you inch along and training takes forever.</li>
+    <li><b>Just right</b> — steady, efficient progress to the bottom.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 640 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Too-big steps overshoot the valley, too-small steps crawl, just-right steps reach the bottom">
+      <!-- three mini valleys -->
+      <g>
+        <path d="M20 30 Q90 150 160 30" fill="none" stroke="#252D33" stroke-width="2"/>
+        <path d="M40 60 L140 60" stroke="#F5D76E" stroke-width="2" stroke-dasharray="4 3"/>
+        <circle cx="45" cy="62" r="5" fill="#F5D76E"/><circle cx="135" cy="62" r="5" fill="#F5D76E"/>
+        <text x="90" y="150" text-anchor="middle" class="svg-sub" fill="#F5D76E">too big: overshoots</text>
+      </g>
+      <g>
+        <path d="M240 30 Q310 150 380 30" fill="none" stroke="#252D33" stroke-width="2"/>
+        <circle cx="285" cy="98" r="5" fill="#B9C4C9"/><circle cx="298" cy="108" r="5" fill="#B9C4C9"/><circle cx="308" cy="114" r="5" fill="#B9C4C9"/>
+        <text x="310" y="150" text-anchor="middle" class="svg-sub">too small: crawls</text>
+      </g>
+      <g>
+        <path d="M460 30 Q530 150 600 30" fill="none" stroke="#252D33" stroke-width="2"/>
+        <circle cx="480" cy="55" r="5" fill="#9BFF3C"/><circle cx="508" cy="95" r="5" fill="#9BFF3C"/><circle cx="530" cy="118" r="6" fill="#9BFF3C"/>
+        <text x="530" y="150" text-anchor="middle" class="svg-sub" fill="#9BFF3C">just right: settles</text>
+      </g>
+    </svg>
+    <figcaption>The learning rate is the step size: too big overshoots, too small crawls, just right reaches the bottom.</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy:</b> Adjusting a shower tap. Tiny turns and you're freezing for ages; huge turns and you scald-then-freeze forever. The right-sized turn gets you comfortable fast.</div>
+
+  <!-- BACKPROP -->
+  <h2 id="backprop"><span class="num">6.</span> Backpropagation: who's to blame?</h2>
+  <p>Gradient descent says "step downhill." But a model has billions of weights across dozens of layers. Which ones do we nudge, and by how much? We need to know how much <em>each individual weight</em> contributed to the error. That's the job of <span class="term">backpropagation</span> (backprop).</p>
+  <p>The prediction flowed <b>forward</b> through the layers. Backprop sends the error <b>backward</b> through the same layers, handing each weight its share of the blame — "you pushed the answer too high, ease off; you barely mattered, stay put." Every weight gets a personalized nudge in the direction that lowers the loss.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Prediction flows forward through layers; the error flows backward assigning blame to each layer">
+      <rect x="40" y="55" width="90" height="44" rx="9" fill="#1E262B" stroke="#2DE3FF"/><text x="85" y="82" text-anchor="middle" class="svg-sub">layer 1</text>
+      <rect x="180" y="55" width="90" height="44" rx="9" fill="#1E262B" stroke="#2DE3FF"/><text x="225" y="82" text-anchor="middle" class="svg-sub">layer 2</text>
+      <rect x="320" y="55" width="90" height="44" rx="9" fill="#1E262B" stroke="#2DE3FF"/><text x="365" y="82" text-anchor="middle" class="svg-sub">layer 3</text>
+      <rect x="460" y="55" width="120" height="44" rx="9" fill="#0E1214" stroke="#F5D76E"/><text x="520" y="76" text-anchor="middle" class="svg-sub">prediction</text><text x="520" y="92" text-anchor="middle" class="svg-sub">vs truth = loss</text>
+      <path d="M130 65 L180 65" stroke="#9BFF3C" stroke-width="2" marker-end="url(#f1)"/>
+      <path d="M270 65 L320 65" stroke="#9BFF3C" stroke-width="2" marker-end="url(#f1)"/>
+      <path d="M410 65 L460 65" stroke="#9BFF3C" stroke-width="2" marker-end="url(#f1)"/>
+      <defs><marker id="f1" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#9BFF3C"/></marker></defs>
+      <text x="150" y="45" class="svg-sub">forward: prediction →</text>
+      <path d="M460 112 L410 112" stroke="#F5D76E" stroke-width="2" marker-end="url(#b1)"/>
+      <path d="M320 112 L270 112" stroke="#F5D76E" stroke-width="2" marker-end="url(#b1)"/>
+      <path d="M180 112 L130 112" stroke="#F5D76E" stroke-width="2" marker-end="url(#b1)"/>
+      <defs><marker id="b1" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#F5D76E"/></marker></defs>
+      <text x="300" y="135" class="svg-sub">← backward: error &amp; blame</text>
+    </svg>
+    <figcaption>Forward pass makes the guess; backward pass shares the blame so each weight knows how to move.</figcaption>
+  </figure>
+  <div class="keyrule"><b>Together they are the whole recipe:</b> backpropagation works out which way is downhill for every weight; gradient descent takes the step. Repeat billions of times and random junk becomes a capable model.</div>
+
+  <!-- EPOCHS -->
+  <h2 id="epochs"><span class="num">7.</span> Epochs, batches &amp; data</h2>
+  <p>You don't feed examples one at a time (too slow) or all at once (too much memory). You feed them in small groups called <span class="term">batches</span>, updating the weights after each. One full pass through the entire dataset is an <span class="term">epoch</span>, and training usually runs for many epochs.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 130" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The dataset is split into batches; one full pass over all batches is an epoch, and training runs many epochs">
+      <text x="16" y="26" class="svg-sub">dataset, split into batches:</text>
+      <g>
+        <rect x="16" y="36" width="60" height="30" rx="6" fill="#0E1214" stroke="#252D33"/><text x="46" y="55" text-anchor="middle" class="svg-sub">batch</text>
+        <rect x="84" y="36" width="60" height="30" rx="6" fill="#0E1214" stroke="#252D33"/><text x="114" y="55" text-anchor="middle" class="svg-sub">batch</text>
+        <rect x="152" y="36" width="60" height="30" rx="6" fill="#0E1214" stroke="#252D33"/><text x="182" y="55" text-anchor="middle" class="svg-sub">batch</text>
+        <rect x="220" y="36" width="60" height="30" rx="6" fill="#0E1214" stroke="#252D33"/><text x="250" y="55" text-anchor="middle" class="svg-sub">batch</text>
+        <rect x="288" y="36" width="60" height="30" rx="6" fill="#0E1214" stroke="#252D33"/><text x="318" y="55" text-anchor="middle" class="svg-sub">batch</text>
+      </g>
+      <path d="M16 78 L348 78" stroke="#9BFF3C" stroke-width="1.5"/>
+      <path d="M16 74 L16 82 M348 74 L348 82" stroke="#9BFF3C" stroke-width="1.5"/>
+      <text x="182" y="98" text-anchor="middle" class="svg-sub" fill="#9BFF3C">one full pass = 1 epoch</text>
+      <text x="420" y="45" class="svg-sub">weights update</text><text x="420" y="63" class="svg-sub">after every batch</text>
+      <text x="420" y="98" class="svg-sub" fill="#B9C4C9">…repeat for many epochs</text>
+    </svg>
+    <figcaption>Data flows in batches; one sweep over all of them is an epoch, and training runs many epochs.</figcaption>
+  </figure>
+  <p>And the data is everything. The famous phrase is <b>"garbage in, garbage out"</b> — a model can only become as good as the examples it learns from. Modern LLMs are pretrained on a huge slice of the internet, then refined on carefully chosen data.</p>
+
+  <!-- OVERFIT -->
+  <h2 id="overfit"><span class="num">8.</span> Overfitting vs generalizing</h2>
+  <p>There's a trap. If a model studies the same examples too long, it can start to <b>memorize</b> them instead of learning the underlying pattern — acing its practice set but flunking anything new. That's <span class="term">overfitting</span>.</p>
+  <p>To catch it, we hold out some data the model never trains on (a <span class="term">validation set</span>) and watch its loss there. When training loss keeps dropping but validation loss starts <em>rising</em>, the model has stopped learning and started memorizing.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Training loss keeps falling while validation loss falls then rises, marking overfitting">
+      <line x1="60" y1="20" x2="60" y2="150" stroke="#252D33"/><line x1="60" y1="150" x2="600" y2="150" stroke="#252D33"/>
+      <text x="30" y="90" class="svg-sub" transform="rotate(-90 30,90)">loss</text>
+      <text x="320" y="172" text-anchor="middle" class="svg-sub">training time →</text>
+      <path d="M60 40 Q220 120 590 140" fill="none" stroke="#9BFF3C" stroke-width="3"/>
+      <text x="470" y="128" class="svg-sub" fill="#9BFF3C">training loss (keeps falling)</text>
+      <path d="M60 55 Q200 120 300 118 Q430 115 590 70" fill="none" stroke="#F5D76E" stroke-width="3"/>
+      <text x="470" y="60" class="svg-sub" fill="#F5D76E">validation loss (rises = overfit)</text>
+      <line x1="300" y1="30" x2="300" y2="150" stroke="#2DE3FF" stroke-dasharray="4 4"/>
+      <text x="300" y="26" text-anchor="middle" class="svg-sub" fill="#2DE3FF">stop around here</text>
+    </svg>
+    <figcaption>When validation loss turns upward, stop — the model is memorizing, not learning.</figcaption>
+  </figure>
+  <div class="analogy"><b>Analogy:</b> A student who memorizes last year's exam answers word-for-word gets 100% on that paper but fails a fresh test. You want understanding, not memorization — that's <span class="term">generalization</span>.</div>
+
+  <!-- CONNECT -->
+  <h2 id="connect"><span class="num">9.</span> How this connects to everything else</h2>
+  <p>This loop is the foundation under every other guide in the set:</p>
+  <div class="card">
+    <p><b>Pretraining</b> is this loop run at massive scale on huge text data — that's how a base model like Llama or Gemma is born.</p>
+    <p><b>Fine-tuning &amp; LoRA</b> (guide 4) are the exact same loop, just shorter and on your data — LoRA simply freezes most weights so only the tiny adapter gets the nudges.</p>
+    <p><b>Embeddings</b> (guide 3) and <b>attention</b> (guide 2) are <em>learned</em> by this loop too — the meaning-map and the Q/K/V weights are all just numbers that gradient descent settled on.</p>
+  </div>
+  <div class="edge"><b>Edge tie-in:</b> training is heavy and happens once, on big machines in the cloud. What lands on your phone is the <em>finished</em> model — so everything in guide 1 (quantization, KV cache, backends) is about efficient <b>inference</b>, i.e. <em>using</em> what training produced. Training creates; the edge consumes.</div>
+
+  <hr>
+
+  <!-- QUIZ -->
+  <h2 id="quiz"><span class="num">10.</span> Test yourself</h2>
+  <p class="muted">Pick an answer and it'll explain why. Score updates as you go.</p>
+  <div class="quiz" id="quiz">
+    <div class="q" data-correct="1">
+      <p class="qtext">1. What do a model's weights look like <em>before</em> training?</p>
+      <button class="opt">Already correct, just hidden</button>
+      <button class="opt">Random junk — the model knows nothing</button>
+      <button class="opt">Downloaded from the internet fully formed</button>
+      <p class="explain"><b>Random junk.</b> Training is what turns those random numbers into useful knowledge.</p>
+    </div>
+    <div class="q" data-correct="2">
+      <p class="qtext">2. What does the "loss" measure?</p>
+      <button class="opt">How fast the model runs</button>
+      <button class="opt">How big the model file is</button>
+      <button class="opt">How wrong the model's prediction is vs the true answer</button>
+      <p class="explain"><b>How wrong it is.</b> Training's whole job is to make this number as small as possible.</p>
+    </div>
+    <div class="q" data-correct="0">
+      <p class="qtext">3. Gradient descent works by…</p>
+      <button class="opt">Taking small steps downhill on the loss landscape</button>
+      <button class="opt">Deleting the worst weights</button>
+      <button class="opt">Adding more layers automatically</button>
+      <p class="explain"><b>Downhill steps.</b> It follows the slope of the loss toward the lowest point (least error).</p>
+    </div>
+    <div class="q" data-correct="1">
+      <p class="qtext">4. What happens if the learning rate is far too big?</p>
+      <button class="opt">Training is just slow but fine</button>
+      <button class="opt">The model overshoots and bounces around, never settling</button>
+      <button class="opt">The model file shrinks</button>
+      <p class="explain"><b>Overshoot.</b> Too-big steps leap over the valley; too-small steps take forever. You want "just right."</p>
+    </div>
+    <div class="q" data-correct="2">
+      <p class="qtext">5. What does backpropagation figure out?</p>
+      <button class="opt">Which words to censor</button>
+      <button class="opt">How to connect to the internet</button>
+      <button class="opt">How much each weight contributed to the error, so each gets the right nudge</button>
+      <p class="explain"><b>Blame assignment.</b> It sends the error backward through the layers so every weight knows how to move.</p>
+    </div>
+    <div class="q" data-correct="0">
+      <p class="qtext">6. What is one epoch?</p>
+      <button class="opt">One full pass through the entire training dataset</button>
+      <button class="opt">One single weight</button>
+      <button class="opt">One word of output</button>
+      <p class="explain"><b>A full pass.</b> Data is fed in small batches; a complete sweep through all of it is an epoch.</p>
+    </div>
+    <div class="q" data-correct="1">
+      <p class="qtext">7. Training loss keeps dropping but validation loss starts rising. This means…</p>
+      <button class="opt">The model is getting better at everything</button>
+      <button class="opt">Overfitting — the model is memorizing instead of generalizing</button>
+      <button class="opt">The learning rate is zero</button>
+      <p class="explain"><b>Overfitting.</b> It's acing the practice set but failing new data — usually a sign to stop training.</p>
+    </div>
+    <div id="scorebar">Score: <span id="score">0</span> / 7</div>
+    <button class="resetbtn" id="reset">Reset quiz</button>
+  </div>
+
+  <hr>
+
+  <!-- GLOSSARY -->
+  <h2 id="glossary">Mini-glossary</h2>
+  <dl class="glossary">
+    <dt>Training</dt><dd>Turning a model's random starting weights into useful ones by learning from examples.</dd>
+    <dt>Loss (error / cost)</dt><dd>A single number for how wrong a prediction is; training tries to minimize it.</dd>
+    <dt>Gradient descent</dt><dd>Repeatedly stepping "downhill" on the loss to reach the setting with the least error.</dd>
+    <dt>Gradient</dt><dd>The slope of the loss — which way, and how steeply, the error changes.</dd>
+    <dt>Learning rate</dt><dd>How big each downhill step is; too big overshoots, too small crawls.</dd>
+    <dt>Backpropagation</dt><dd>Sending the error backward through the layers to give each weight its correct nudge.</dd>
+    <dt>Batch</dt><dd>A small group of examples processed together before updating the weights.</dd>
+    <dt>Epoch</dt><dd>One full pass through the entire training dataset.</dd>
+    <dt>Overfitting</dt><dd>Memorizing the training data instead of learning general patterns.</dd>
+    <dt>Validation set</dt><dd>Held-out data used to check the model generalizes to things it didn't train on.</dd>
+    <dt>Pretraining</dt><dd>The huge first training run that creates a general base model.</dd>
+    <dt>Inference</dt><dd>Using the finished model to make predictions (what runs on the edge).</dd>
+  </dl>
+
+  <p class="muted" style="margin-top:22px"><b>→ Ready for the deep end?</b> <a href="advanced-edge-internals-explained.html">Advanced Edge Internals</a> — K-quants, NPUs, and continuous batching, the real engineering frontier.</p>
+
+  <footer>
+    Guide 5 · companion to the Edge-LLM, Attention, Embeddings, and Fine-tuning guides · made for the EdgeLM project
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  var answered = {};
+  function refreshScore(){
+    var n = Object.values(answered).filter(Boolean).length;
+    document.getElementById('score').textContent = n;
+    if(n === 7){ document.getElementById('scorebar').innerHTML = 'Perfect — <span>7 / 7</span>. You know how models are born. 🎉'; }
+  }
+  document.querySelectorAll('#quiz .q').forEach(function(q, qi){
+    var correct = parseInt(q.getAttribute('data-correct'), 10);
+    var opts = q.querySelectorAll('.opt');
+    var explain = q.querySelector('.explain');
+    opts.forEach(function(opt, i){
+      opt.addEventListener('click', function(){
+        if(q.dataset.done) return;
+        q.dataset.done = '1';
+        opts.forEach(function(o){ o.disabled = true; });
+        if(i === correct){ opt.classList.add('correct'); answered[qi] = true; }
+        else { opt.classList.add('wrong'); opts[correct].classList.add('correct'); answered[qi] = false; }
+        explain.classList.add('show');
+        refreshScore();
+      });
+    });
+  });
+  document.getElementById('reset').addEventListener('click', function(){
+    answered = {};
+    document.querySelectorAll('#quiz .q').forEach(function(q){
+      delete q.dataset.done;
+      q.querySelectorAll('.opt').forEach(function(o){ o.disabled = false; o.classList.remove('correct','wrong'); });
+      q.querySelector('.explain').classList.remove('show');
+    });
+    document.getElementById('scorebar').innerHTML = 'Score: <span id="score">0</span> / 7';
+  });
+})();
+</script>
+</body>
+</html>

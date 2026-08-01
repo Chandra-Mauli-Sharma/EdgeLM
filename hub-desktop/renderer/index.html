@@ -119,6 +119,10 @@
             <div id="genLog" class="empty">Run something in the Playground to see tok/s &amp; TTFT here.</div>
           </div>
         </div>
+        <div class="card">
+          <h3>Device &amp; accelerators</h3>
+          <div id="deviceInfo" class="empty">—</div>
+        </div>
       </section>
 
       <!-- ===== PLAYGROUND ===== -->
@@ -147,6 +151,7 @@
         </div>
         <div class="composer">
           <textarea class="txt grow" id="pgPrompt" rows="2" placeholder="Ask something…  (Ctrl/⌘+Enter to send)"></textarea>
+          <button class="btn ghost icon" id="btnTalk" title="Push to talk — speak, transcribe, send" aria-label="Push to talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg></button>
           <button class="btn primary" id="btnSend">Send</button>
         </div>
         <div class="output" id="pgOutput"><span class="empty">Output appears here.</span></div>

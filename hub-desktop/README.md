@@ -9,12 +9,14 @@ Six views:
 - **Models** — the Hub catalog: family, size, version, installed/active/pinned state. Pull
   (durable, WorkManager-backed download) with a **live progress bar** per model, activate,
   pin/unpin (rollback).
-- **Monitor** — live health and warm (resident) models (auto-refresh every 4s), plus a
-  throughput history: tok/s and TTFT are measured in the renderer during streaming (each SSE
-  frame is one token), plotted as a dependency-free sparkline and kept across restarts.
+- **Monitor** — live health and warm (resident) models (auto-refresh every 4s), a throughput
+  history (tok/s and TTFT measured in the renderer during streaming, plotted as a
+  dependency-free sparkline and kept across restarts), and a device card showing the SoC, RAM,
+  and CPU/GPU/NPU accelerator candidates.
 - **Playground** — streaming chat, the tool-using agent loop (with the three firewall consent
-  flags), vision captioning of a local image, and speech transcription of an audio file **or a
-  live mic recording** (captured to WAV in-app).
+  flags), vision captioning of a local image, speech transcription of an audio file **or a
+  live mic recording** (captured to WAV in-app), and **push-to-talk** (mic button in chat/agent —
+  speak, transcribe on-device, then send to the model in one step).
 - **Firewall & Permissions** — the data-flow firewall: remembered per-destination egress
   policy (allow / deny / tainted), a deterministic self-test, and per-app capability grants
   (grant / deny / revoke).
@@ -74,6 +76,7 @@ Produces an NSIS installer on Windows, a DMG on macOS, an AppImage on Linux.
 | Tools | `GET /v1/edge/tools`, `POST /v1/edge/tools/register`, `POST /v1/edge/tools/unregister` |
 | Knowledge | `POST /v1/edge/vectors/{collections,upsert,query}`, `POST /v1/edge/rag` |
 | Models (progress) | `GET /v1/edge/downloads` (WorkManager pct/read/total) |
+| Monitor (device) | `GET /v1/edge/device` (SoC, RAM, CPU/GPU/NPU accelerators) |
 
 ## Theme
 
