@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -58,6 +59,13 @@ class EdgeLMService : Service() {
         // Free the model after this long with zero requests (the service itself
         // stays up so apps can still reach it; the model lazily reloads on demand).
         const val IDLE_UNLOAD_MS = 5 * 60_000L
+        // Hard cap on an image/audio payload streamed in over Binder (fd, not a
+        // transaction — so the ~1 MB Binder limit doesn't apply, but our RAM does).
+        const val MAX_MEDIA_BYTES = 32 * 1024 * 1024
+        // How long a second multimodal request waits for the first to finish before giving
+        // up. Generous enough to cover a normal generate, short enough that a wedged one
+        // surfaces as an error instead of an eternity.
+        const val LOCK_WAIT_MS = 45_000L
         // ADPF target per-token work duration. Set deliberately BELOW the observed pace (~59 ms/token
         // at 17 tok/s) so the hint asks the governor to boost clocks toward it. ~25 ms ≈ a 40 tok/s
         // aspiration; the system won't exceed hardware limits, it just stops under-clocking.
@@ -473,13 +481,50 @@ class EdgeLMService : Service() {
 
     private fun scheduleIdleUnload() {
         idleTask?.cancel(false)
-        if (session == null) return
+        if (session == null && visionHandle == 0L && audioHandle == 0L && asrHandle == 0L) return
         idleTask = idleExecutor.schedule({
-            if (activeCount.get() == 0 && session != null) {
-                Log.i(TAG, "idle ${IDLE_UNLOAD_MS / 60000}m -> auto-freeing model")
-                unloadModelLocked()
+            if (activeCount.get() == 0) {
+                if (session != null) {
+                    Log.i(TAG, "idle ${IDLE_UNLOAD_MS / 60000}m -> auto-freeing model")
+                    unloadModelLocked()
+                }
+                freeIdleMultimodal()
             }
         }, IDLE_UNLOAD_MS, TimeUnit.MILLISECONDS)
+    }
+
+    /**
+     * Free the multimodal handles when idle.
+     *
+     * These were leaking residency: once loaded they stayed until the process died. That
+     * matters far more than it does for the chat model, because clip.cpp does NOT mmap the
+     * projector — it reads every tensor into a backend buffer, so Ultravox's 1.37 GB sits in
+     * *anonymous* memory. Anonymous pages can't be dropped like file-backed ones; under
+     * pressure Android pushes them into zram, and then every forward pass decompresses the
+     * whole projector again. That is the mechanism behind the 960 s utterance.
+     *
+     * Held under the same locks the generate path uses, so this can never pull a model out
+     * from under a request that's mid-encode.
+     */
+    private fun freeIdleMultimodal() {
+        if (visionHandle != 0L && visionLock.tryLock()) {
+            try {
+                Log.i(TAG, "idle -> freeing vision model")
+                NativeBridge.unloadVisionModel(visionHandle); visionHandle = 0
+            } finally { visionLock.unlock() }
+        }
+        if (audioHandle != 0L && audioLock.tryLock()) {
+            try {
+                Log.i(TAG, "idle -> freeing speech-LLM (reclaims the projector)")
+                NativeBridge.unloadVisionModel(audioHandle); audioHandle = 0
+            } finally { audioLock.unlock() }
+        }
+        if (asrHandle != 0L && asrLock.tryLock()) {
+            try {
+                Log.i(TAG, "idle -> freeing speech-to-text model")
+                NativeBridge.unloadAsrModel(asrHandle); asrHandle = 0
+            } finally { asrLock.unlock() }
+        }
     }
 
     private fun cancelIdleUnload() {
@@ -540,6 +585,13 @@ class EdgeLMService : Service() {
         val active = ModelStore.activeId(this)
         val arr = org.json.JSONArray()
         ModelCatalog.models.forEach { spec ->
+            val installed = ModelStore.isInstalled(this, spec.id)
+            // A multimodal model is TWO artifacts (LLM + mmproj projector). "installed" only
+            // tracks the LLM, so a half-downloaded vision/audio model looks ready but can't
+            // load — surface the projector separately so UIs can say so instead of failing.
+            val needsMmproj = spec.mmprojUrl != null
+            val mmprojInstalled =
+                !needsMmproj || ModelStore.projectorFile(this, spec.id).exists()
             arr.put(org.json.JSONObject()
                 .put("id", spec.id)
                 .put("name", spec.name)
@@ -548,7 +600,9 @@ class EdgeLMService : Service() {
                 .put("version", spec.version)
                 .put("kind", spec.kind)
                 .put("family", ai.edgelm.runtime.Hub.familyOf(spec))
-                .put("installed", ModelStore.isInstalled(this, spec.id))
+                .put("installed", installed)
+                .put("mmproj_installed", mmprojInstalled)
+                .put("ready", installed && mmprojInstalled)
                 .put("active", spec.id == active)
                 .put("pinned_version", ai.edgelm.runtime.Hub.pinnedVersion(this, spec.id) ?: -1))
         }
@@ -588,6 +642,12 @@ class EdgeLMService : Service() {
             ?: return org.json.JSONObject().put("error", "unknown model '$model'").toString()
         if (!ModelStore.isInstalled(this, spec.id))
             return org.json.JSONObject().put("error", "model '$model' is not installed").toString()
+        // Only chat models are activated. A vision/audio/embed model becoming "active" would
+        // make it the chat model — the CLI can reach this endpoint directly, so guard it here
+        // and not only in the two UIs.
+        if (!ModelCatalog.isActivatable(spec))
+            return org.json.JSONObject().put("error",
+                "'$model' is a ${spec.kind} model — it loads on demand and is never activated").toString()
         ModelStore.setActive(this, spec.id)
         return org.json.JSONObject().put("id", spec.id).put("active", true).toString()
     }
@@ -605,6 +665,8 @@ class EdgeLMService : Service() {
                 .put("id", id)
                 .put("state", wi.state.name)                                   // ENQUEUED/RUNNING/SUCCEEDED/FAILED
                 .put("pct", p.getInt(ai.edgelm.runtime.DownloadWorker.KEY_PCT, -1))
+                .put("phase", p.getString(ai.edgelm.runtime.DownloadWorker.KEY_PHASE)
+                    ?: ai.edgelm.runtime.DownloadWorker.PHASE_MODEL)
                 .put("read", p.getLong(ai.edgelm.runtime.DownloadWorker.KEY_READ, 0))
                 .put("total", p.getLong(ai.edgelm.runtime.DownloadWorker.KEY_TOTAL, 0))
             out.getString(ai.edgelm.runtime.DownloadWorker.KEY_ERROR)?.let { o.put("error", it) }
@@ -933,37 +995,43 @@ class EdgeLMService : Service() {
      * (package, capability, granted) grant, or grant/deny/revoke one. Reads the same broker
      * store the runtime enforces (arch doc Part 7 — "revocable per app").
      */
-    private fun edgePermissions(op: String, body: String): String = try {
-        when (op) {
-            "list" -> {
-                val arr = JSONArray()
-                broker.allGrants().forEach { (pkg, cap, granted) ->
-                    arr.put(JSONObject().put("package", pkg).put("label", broker.labelFor(pkg))
-                        .put("capability", cap.id).put("permission", cap.permission)
-                        .put("risk", cap.risk.name.lowercase()).put("granted", granted))
+    private fun edgePermissions(op: String, body: String): String {
+        return try {
+            when (op) {
+                "list" -> {
+                    val arr = JSONArray()
+                    broker.allGrants().forEach { (pkg, cap, granted) ->
+                        arr.put(JSONObject().put("package", pkg).put("label", broker.labelFor(pkg))
+                            .put("capability", cap.id).put("permission", cap.permission)
+                            .put("risk", cap.risk.name.lowercase()).put("granted", granted))
+                    }
+                    JSONObject().put("grants", arr).toString()
                 }
-                JSONObject().put("grants", arr).toString()
-            }
-            "grant", "deny", "revoke" -> {
-                val o = JSONObject(body)
-                val pkg = o.optString("package")
-                val cap = CapabilityBroker.Capability.byId(o.optString("capability"))
-                    ?: return errJson("unknown capability '${o.optString("capability")}'")
-                if (pkg.isBlank()) return errJson("missing 'package'")
-                when (op) {
-                    "revoke" -> broker.revoke(pkg, cap)
-                    else -> broker.setGrant(pkg, cap, op == "grant")
+                "grant", "deny", "revoke" -> {
+                    val o = JSONObject(body)
+                    val pkg = o.optString("package")
+                    val cap = CapabilityBroker.Capability.byId(o.optString("capability"))
+                        ?: return errJson("unknown capability '${o.optString("capability")}'")
+                    if (pkg.isBlank()) return errJson("missing 'package'")
+                    when (op) {
+                        "revoke" -> broker.revoke(pkg, cap)
+                        else -> broker.setGrant(pkg, cap, op == "grant")
+                    }
+                    JSONObject().put("package", pkg).put("capability", cap.id).put("op", op).toString()
                 }
-                JSONObject().put("package", pkg).put("capability", cap.id).put("op", op).toString()
+                else -> errJson("unknown permissions op '$op'")
             }
-            else -> errJson("unknown permissions op '$op'")
-        }
-    } catch (t: Throwable) { errJson(t.message ?: "permissions error") }
+        } catch (t: Throwable) { errJson(t.message ?: "permissions error") }
+    }
 
     // ---- Vision / multimodal (Phase 2) ----------------------------------------
 
     @Volatile private var visionHandle: Long = 0
-    private val visionLock = Any()
+    // ReentrantLock rather than synchronized{} so we can REFUSE rather than queue. An mtmd
+    // context is single-threaded, so a second request has to wait — but waiting forever
+    // behind a slow generate is indistinguishable from a hang to the caller, and one wedged
+    // call would silently swallow every future request until the process is killed.
+    private val visionLock = java.util.concurrent.locks.ReentrantLock()
 
     /** Lazily load the catalog's vision model (LLM + mmproj), if both are installed. */
     @Synchronized private fun ensureVisionModelLoaded(): Long {
@@ -972,10 +1040,10 @@ class EdgeLMService : Service() {
         // pulling a bigger VLM uses it instead of always the first catalog entry.
         val spec = ModelCatalog.models.firstOrNull {
             it.kind == "vision" && ModelStore.isInstalled(this, it.id) &&
-                ModelStore.fileFor(this, "${it.id}.mmproj", "gguf").exists()
+                ModelStore.projectorFile(this, it.id).exists()
         } ?: return 0
         val llm = ModelStore.installedFile(this, spec.id) ?: return 0
-        val mmproj = ModelStore.fileFor(this, "${spec.id}.mmproj", "gguf")
+        val mmproj = ModelStore.bestProjectorFile(this, spec.id)
         visionHandle = NativeBridge.loadVisionModel(llm.absolutePath, mmproj.absolutePath)
         if (visionHandle != 0L) Log.i(TAG, "vision model loaded: ${spec.id}")
         return visionHandle
@@ -983,21 +1051,205 @@ class EdgeLMService : Service() {
 
     // A separate resident multimodal model for AUDIO (speech), independent of the vision one.
     @Volatile private var audioHandle: Long = 0
-    private val audioLock = Any()
+    private val audioLock = java.util.concurrent.locks.ReentrantLock()
 
     /** Lazily load the catalog's audio model (LLM + audio mmproj) via the same mtmd loader
      *  (mtmd auto-detects audio bytes), if both artifacts are installed. */
     @Synchronized private fun ensureAudioModelLoaded(): Long {
         if (audioHandle != 0L) return audioHandle
-        val spec = ModelCatalog.models.firstOrNull {
-            it.kind == "audio" && ModelStore.isInstalled(this, it.id) &&
-                ModelStore.fileFor(this, "${it.id}.mmproj", "gguf").exists()
-        } ?: return 0
+        // Prefer the SMALLEST installed audio model. With two very different architectures in
+        // the catalog — a 1-second-chunk conformer and a 30-second Whisper tower — picking by
+        // catalog order would silently hand a phone the expensive one.
+        val spec = ModelCatalog.models
+            .filter {
+                it.kind == "audio" && ModelStore.isInstalled(this, it.id) &&
+                    ModelStore.bestProjectorFile(this, it.id).exists()
+            }
+            .minByOrNull { ModelStore.bestProjectorFile(this, it.id).length() }
+            ?: return 0
         val llm = ModelStore.installedFile(this, spec.id) ?: return 0
-        val mmproj = ModelStore.fileFor(this, "${spec.id}.mmproj", "gguf")
+        // Prefers a side-loaded quantized projector over the catalog's f16 — see
+        // ModelStore.bestProjectorFile. Halving the projector halves the encoder's memory
+        // traffic, which is the only lever that materially changes this model on a phone.
+        val mmproj = ModelStore.bestProjectorFile(this, spec.id)
+        // Timed: the FIRST request pays a multi-second load of the LLM plus the projector,
+        // with no output until it's done. Without this number in the log there's no way to
+        // tell a slow first load from a hang.
+        val t0 = System.currentTimeMillis()
+        Log.i(TAG, "loading audio model ${spec.id} (llm=${llm.length() / 1_048_576}MB " +
+            "mmproj=${mmproj.name} ${mmproj.length() / 1_048_576}MB)…")
         audioHandle = NativeBridge.loadVisionModel(llm.absolutePath, mmproj.absolutePath)
-        if (audioHandle != 0L) Log.i(TAG, "audio model loaded: ${spec.id}")
+        Log.i(TAG, "audio model ${if (audioHandle != 0L) "loaded" else "FAILED"}: ${spec.id} in ${System.currentTimeMillis() - t0}ms")
         return audioHandle
+    }
+
+    // ---- Speech-to-text (whisper.cpp) -----------------------------------------
+    //
+    // A second speech engine, because mtmd/Ultravox is the wrong tool for transcription on
+    // a phone: its 1.37 GB f16 projector is swept per encode and measured >960 s for one
+    // short utterance on a mid-range device. whisper base.en q5_1 is ~57 MB.
+    //
+    // Division of labour: whisper transcribes, Ultravox answers questions ABOUT audio (it
+    // hears delivery, which whisper discards). Routing is on the prompt — see asrCanServe.
+
+    @Volatile private var asrHandle: Long = 0
+    private val asrLock = java.util.concurrent.locks.ReentrantLock()
+
+    /** The exact prompt that means "just write down the words". */
+    private val TRANSCRIBE_PROMPT = "Transcribe the audio verbatim."
+
+    @Synchronized private fun ensureAsrModelLoaded(): Long {
+        if (asrHandle != 0L) return asrHandle
+        val spec = ModelCatalog.models.firstOrNull { it.kind == "asr" && ModelStore.isInstalled(this, it.id) }
+            ?: return 0
+        val file = ModelStore.installedFile(this, spec.id) ?: return 0
+        val t0 = System.currentTimeMillis()
+        asrHandle = NativeBridge.loadAsrModel(file.absolutePath)
+        Log.i(TAG, "asr model ${if (asrHandle != 0L) "loaded" else "FAILED"}: ${spec.id} " +
+            "(${file.length() / 1_048_576}MB) in ${System.currentTimeMillis() - t0}ms")
+        return asrHandle
+    }
+
+    /**
+     * Should whisper handle this request? Only for plain transcription — a caller asking a
+     * *question* about the audio wants the speech-LLM, which hears tone and can reason about
+     * what it heard. Deciding on the prompt keeps the choice explicit rather than magical.
+     */
+    private fun asrCanServe(prompt: String): Boolean =
+        (prompt.isBlank() || prompt == TRANSCRIBE_PROMPT) && ensureAsrModelLoaded() != 0L
+
+    /**
+     * Strip a RIFF/WAVE header, returning the raw PCM payload.
+     *
+     * Callers hand us WAV because that's what mtmd sniffs; whisper wants bare samples. We
+     * walk the chunk list rather than assuming 44 bytes — recorders emit LIST/fact chunks
+     * and a fixed offset would slice the first fraction of a second off every utterance.
+     */
+    private fun pcmFromWav(bytes: ByteArray): ByteArray {
+        if (bytes.size < 12 ||
+            bytes[0] != 'R'.code.toByte() || bytes[1] != 'I'.code.toByte() ||
+            bytes[2] != 'F'.code.toByte() || bytes[3] != 'F'.code.toByte()) return bytes
+        var i = 12
+        while (i + 8 <= bytes.size) {
+            val id = String(bytes, i, 4, Charsets.US_ASCII)
+            val size = (bytes[i + 4].toInt() and 0xFF) or ((bytes[i + 5].toInt() and 0xFF) shl 8) or
+                ((bytes[i + 6].toInt() and 0xFF) shl 16) or ((bytes[i + 7].toInt() and 0xFF) shl 24)
+            val body = i + 8
+            if (id == "data") {
+                val end = if (size > 0 && body + size <= bytes.size) body + size else bytes.size
+                return bytes.copyOfRange(body, end)
+            }
+            if (size <= 0) break
+            i = body + size + (size and 1)     // chunks are word-aligned
+        }
+        return bytes
+    }
+
+    /** Transcribe with whisper. Returns null if it isn't available or produced nothing. */
+    private fun transcribeWithAsr(bytes: ByteArray): String? {
+        val h = ensureAsrModelLoaded()
+        if (h == 0L) return null
+        val pcm = pcmFromWav(bytes)
+        if (pcm.size < 2) return null
+        if (!asrLock.tryLock(LOCK_WAIT_MS, TimeUnit.MILLISECONDS))
+            error("the speech-to-text model is busy with another request — try again in a moment")
+        return try {
+            NativeBridge.asrTranscribe(h, pcm, "en").ifBlank { null }
+        } finally {
+            asrLock.unlock()
+        }
+    }
+
+    /**
+     * The single multimodal generate path, shared by the Binder API and the HTTP shim.
+     *
+     * Picks the resident handle for [cap] (VISION → the vision model, AUDIO → the audio
+     * model — mtmd auto-detects the modality from the bytes, so one native entry point
+     * serves both), serializes on that model's lock (an mtmd context is single-threaded),
+     * and streams chunks out through [emit]. Returns the token count.
+     *
+     * Throws [IllegalStateException] with a user-facing message when the model isn't
+     * installed — or when the lib was built without -DEDGELM_VISION, in which case the
+     * JNI stub leaves the handle at 0. Callers turn that into an error for their transport.
+     */
+    private fun multimodalGenerate(
+        cap: CapabilityBroker.Capability,
+        prompt: String,
+        bytes: ByteArray,
+        emit: (String) -> Unit,
+        cancelled: () -> Boolean = { false },
+    ): Int {
+        val isVision = cap == CapabilityBroker.Capability.VISION
+        // Plain transcription goes to whisper when it's installed — 24x smaller than the
+        // speech-LLM's projector and purpose-built for exactly this. Questions about the
+        // audio still go to Ultravox below.
+        if (!isVision && asrCanServe(prompt)) {
+            transcribeWithAsr(bytes)?.let { text -> emit(text); return 1 }
+            // Whisper heard nothing (silence, or it failed). Fall through to the speech-LLM
+            // rather than returning empty — it may still find something.
+            Log.i(TAG, "asr produced nothing; falling back to the speech model")
+        }
+        val handle = if (isVision) ensureVisionModelLoaded() else ensureAudioModelLoaded()
+        check(handle != 0L) {
+            if (isVision)
+                "vision model unavailable — install one (edgelm pull smolvlm-500m) on a -DEDGELM_VISION build"
+            else
+                "no speech model installed — for transcription install whisper-base-en " +
+                "(58 MB, needs a -DEDGELM_WHISPER build); for spoken Q&A install ultravox-1b"
+        }
+        val sink = object : NativeBridge.TokenSink {
+            override fun onChunk(text: String) = emit(text)
+            override fun isCancelled(): Boolean = cancelled()
+        }
+        val lock = if (isVision) visionLock else audioLock
+        // Refuse rather than queue behind a generate that may be minutes long (or wedged).
+        // "Busy" is an answer the caller can act on; an unbounded wait is not.
+        if (!lock.tryLock(LOCK_WAIT_MS, TimeUnit.MILLISECONDS)) {
+            error("the ${if (isVision) "vision" else "speech"} model is busy with another " +
+                "request — it processes one at a time; try again in a moment")
+        }
+        val t0 = System.currentTimeMillis()
+        Log.i(TAG, "multimodal generate start: cap=${cap.id} bytes=${bytes.size}")
+        try {
+            cancelIdleUnload()          // don't free the model we're about to use
+            val n = NativeBridge.visionGenerate(handle, prompt, bytes, sink)
+            // Timed, so a "hang" report can be checked against a number. The encode happens
+            // before the first token, so wall-clock here is the user-visible latency.
+            Log.i(TAG, "multimodal generate done: cap=${cap.id} tokens=$n in ${System.currentTimeMillis() - t0}ms")
+            return n
+        } catch (t: Throwable) {
+            Log.e(TAG, "multimodal generate threw after ${System.currentTimeMillis() - t0}ms", t)
+            throw t
+        } finally {
+            lock.unlock()
+            // Start the clock again so a one-off caption doesn't hold gigabytes indefinitely.
+            if (activeCount.get() == 0) scheduleIdleUnload()
+        }
+    }
+
+    /**
+     * Read [input] fully but refuse to grow past [max] bytes. The fd comes from another
+     * app, so an unbounded read is an OOM handed to us by the caller; a hard cap turns a
+     * hostile or buggy client into an error instead of a dead :core process.
+     */
+    private fun readCapped(input: java.io.InputStream, max: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream(64 * 1024)
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            if (out.size() + n > max)
+                throw IllegalStateException("media too large (> ${max / (1024 * 1024)} MB)")
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
+    }
+
+    /** Decode a data-URL-or-bare base64 payload; null if it isn't valid base64. */
+    private fun decodeB64(v: String): ByteArray? {
+        val b64 = v.substringAfterLast("base64,")
+        if (b64.isBlank()) return null
+        return runCatching { android.util.Base64.decode(b64, android.util.Base64.DEFAULT) }.getOrNull()
     }
 
     /** /v1/edge/caption: describe a base64 image. VISION-gated. Needs a -DEDGELM_VISION build. */
@@ -1005,23 +1257,15 @@ class EdgeLMService : Service() {
         val d = broker.checkHttp(CapabilityBroker.Capability.VISION)
         if (d is CapabilityBroker.Decision.Deny) return errJson("EdgeLM: ${d.reason}")
         val o = JSONObject(body)
-        val prompt = o.optString("prompt", "Describe this image in detail.")
-        val imageB64 = o.optString("image")
-        if (imageB64.isBlank()) return errJson("missing 'image' (base64)")
-        val i = imageB64.indexOf("base64,")
-        val b64 = if (i >= 0) imageB64.substring(i + 7) else imageB64
-        val bytes = runCatching { android.util.Base64.decode(b64, android.util.Base64.DEFAULT) }.getOrNull()
-            ?: return errJson("invalid base64 image")
-        val h = ensureVisionModelLoaded()
-        if (h == 0L) return errJson("vision model unavailable — install the vision model and build with -DEDGELM_VISION=ON")
+        val raw = o.optString("image")
+        if (raw.isBlank()) return errJson("missing 'image' (base64)")
+        val bytes = decodeB64(raw) ?: return errJson("invalid base64 image")
         val sb = StringBuilder()
-        synchronized(visionLock) {
-            NativeBridge.visionGenerate(h, prompt, bytes, object : NativeBridge.TokenSink {
-                override fun onChunk(text: String) { sb.append(text) }
-                override fun isCancelled(): Boolean = false
-            })
-        }
-        return JSONObject().put("caption", sb.toString().trim()).toString()
+        return try {
+            multimodalGenerate(CapabilityBroker.Capability.VISION,
+                o.optString("prompt", "Describe this image in detail."), bytes, { sb.append(it) })
+            JSONObject().put("caption", sb.toString().trim()).toString()
+        } catch (t: Throwable) { errJson(t.message ?: "caption failed") }
     }
 
     /** /v1/edge/transcribe: speech-to-text + spoken-audio Q&A. AUDIO-gated. Uses the audio
@@ -1031,21 +1275,15 @@ class EdgeLMService : Service() {
         val d = broker.checkHttp(CapabilityBroker.Capability.AUDIO)
         if (d is CapabilityBroker.Decision.Deny) return errJson("EdgeLM: ${d.reason}")
         val o = JSONObject(body)
-        val b64 = o.optString("audio").substringAfterLast("base64,")
-        if (b64.isBlank()) return errJson("missing 'audio' (base64 wav/mp3/flac)")
-        val bytes = runCatching { android.util.Base64.decode(b64, android.util.Base64.DEFAULT) }.getOrNull()
-            ?: return errJson("invalid base64 audio")
-        val h = ensureAudioModelLoaded()
-        if (h == 0L) return errJson("audio model not installed — run: edgelm pull ultravox-1b (needs a -DEDGELM_VISION build)")
+        val raw = o.optString("audio")
+        if (raw.isBlank()) return errJson("missing 'audio' (base64 wav/mp3/flac)")
+        val bytes = decodeB64(raw) ?: return errJson("invalid base64 audio")
         val sb = StringBuilder()
-        synchronized(audioLock) {
-            NativeBridge.visionGenerate(h, o.optString("prompt", "Transcribe the audio verbatim."), bytes,
-                object : NativeBridge.TokenSink {
-                    override fun onChunk(text: String) { sb.append(text) }
-                    override fun isCancelled(): Boolean = false
-                })
-        }
-        return JSONObject().put("text", sb.toString().trim()).toString()
+        return try {
+            multimodalGenerate(CapabilityBroker.Capability.AUDIO,
+                o.optString("prompt", "Transcribe the audio verbatim."), bytes, { sb.append(it) })
+            JSONObject().put("text", sb.toString().trim()).toString()
+        } catch (t: Throwable) { errJson(t.message ?: "transcription failed") }
     }
 
     // ---- Retrieval-augmented chat (Phase 2) -----------------------------------
@@ -1239,6 +1477,128 @@ class EdgeLMService : Service() {
 
         override fun capabilityNeedsConsent(capability: String?): Boolean =
             CapabilityBroker.Capability.byId(capability)?.risk == CapabilityBroker.Risk.HIGH
+
+        // ---- Phase 2 multimodal over Binder (SDK: EdgeLM.caption / EdgeLM.transcribe) ----
+
+        override fun describeImage(prompt: String?, image: ParcelFileDescriptor?,
+                                   callback: ITokenCallback): Long =
+            multimodalSubmit(CapabilityBroker.Capability.VISION,
+                prompt?.takeIf { it.isNotBlank() } ?: "Describe this image in detail.",
+                image, callback)
+
+        override fun transcribeAudio(prompt: String?, audio: ParcelFileDescriptor?,
+                                     callback: ITokenCallback): Long =
+            multimodalSubmit(CapabilityBroker.Capability.AUDIO,
+                prompt?.takeIf { it.isNotBlank() } ?: "Transcribe the audio verbatim.",
+                audio, callback)
+
+        /**
+         * Live captions: segment a continuous PCM stream and transcribe each utterance.
+         * Long-lived — it holds a worker thread for the whole capture, which is fine because
+         * [worker] is a cached (unbounded) pool, so a running caption session never starves
+         * ordinary chat requests.
+         */
+        override fun startAudioStream(prompt: String?, pcm: ParcelFileDescriptor?,
+                                      callback: ITokenCallback): Long {
+            val id = requestIds.getAndIncrement()
+            val cancelFlag = AtomicBoolean(false)
+            cancelled[id] = cancelFlag
+            val uid = Binder.getCallingUid()
+            val text = prompt?.takeIf { it.isNotBlank() } ?: "Transcribe the audio verbatim."
+
+            fun fail(msg: String): Long {
+                runCatching { pcm?.close() }
+                runCatching { callback.onError(msg) }
+                cancelled.remove(id)
+                return id
+            }
+            if (pcm == null) return fail("EdgeLM: no audio stream supplied")
+            when (val d = broker.check(uid, CapabilityBroker.Capability.AUDIO)) {
+                is CapabilityBroker.Decision.Deny -> return fail("EdgeLM: ${d.reason}")
+                is CapabilityBroker.Decision.NeedsConsent ->
+                    return fail("EdgeLM: consent required for '${d.capability.id}' — " +
+                        "call EdgeLM.permissions().request(...)")
+                CapabilityBroker.Decision.Allow -> { /* proceed */ }
+            }
+
+            worker.execute {
+                val started = System.currentTimeMillis()
+                try {
+                    // Fail fast: without a loaded audio model we'd otherwise happily consume
+                    // the caller's microphone for minutes and emit nothing.
+                    check(ensureAudioModelLoaded() != 0L) {
+                        "audio model unavailable — install one (edgelm pull ultravox-1b) on a -DEDGELM_VISION build"
+                    }
+                    val utterances = ParcelFileDescriptor.AutoCloseInputStream(pcm).use { stream ->
+                        AudioStreamSession(
+                            input = stream,
+                            transcribe = { wav ->
+                                val sb = StringBuilder()
+                                multimodalGenerate(CapabilityBroker.Capability.AUDIO, text, wav,
+                                    emit = { sb.append(it) }, cancelled = { cancelFlag.get() })
+                                sb.toString()
+                            },
+                            emit = { runCatching { callback.onTokens(it) } },
+                            cancelled = { cancelFlag.get() },
+                        ).run()
+                    }
+                    callback.onDone(utterances, System.currentTimeMillis() - started)
+                } catch (t: Throwable) {
+                    runCatching { callback.onError(t.message ?: "live captioning failed") }
+                } finally {
+                    runCatching { pcm.close() }
+                    cancelled.remove(id)
+                }
+            }
+            return id
+        }
+
+        /**
+         * Shared body of [describeImage] / [transcribeAudio]. Mirrors [submit]: resolve and
+         * gate the caller on the Binder thread (that's the only place the real UID is
+         * available), then do all the work — fd read, model load, decode — on the worker so
+         * we never block a Binder thread on a multi-second generate.
+         */
+        private fun multimodalSubmit(cap: CapabilityBroker.Capability, prompt: String,
+                                     fd: ParcelFileDescriptor?, callback: ITokenCallback): Long {
+            val id = requestIds.getAndIncrement()
+            val cancelFlag = AtomicBoolean(false)
+            cancelled[id] = cancelFlag
+            val uid = Binder.getCallingUid()
+
+            fun fail(msg: String): Long {
+                runCatching { fd?.close() }
+                runCatching { callback.onError(msg) }
+                cancelled.remove(id)
+                return id
+            }
+            if (fd == null) return fail("EdgeLM: no ${if (cap == CapabilityBroker.Capability.VISION) "image" else "audio"} supplied")
+            when (val d = broker.check(uid, cap)) {
+                is CapabilityBroker.Decision.Deny -> return fail("EdgeLM: ${d.reason}")
+                is CapabilityBroker.Decision.NeedsConsent ->
+                    return fail("EdgeLM: consent required for '${d.capability.id}' — " +
+                        "call EdgeLM.permissions().request(...)")
+                CapabilityBroker.Decision.Allow -> { /* proceed */ }
+            }
+
+            worker.execute {
+                val started = System.currentTimeMillis()
+                try {
+                    val bytes = ParcelFileDescriptor.AutoCloseInputStream(fd).use { readCapped(it, MAX_MEDIA_BYTES) }
+                    if (bytes.isEmpty()) { callback.onError("EdgeLM: empty media"); return@execute }
+                    val tokens = multimodalGenerate(cap, prompt, bytes,
+                        emit = { runCatching { callback.onTokens(it) } },
+                        cancelled = { cancelFlag.get() })
+                    callback.onDone(tokens, System.currentTimeMillis() - started)
+                } catch (t: Throwable) {
+                    runCatching { callback.onError(t.message ?: "multimodal generation failed") }
+                } finally {
+                    runCatching { fd.close() }
+                    cancelled.remove(id)
+                }
+            }
+            return id
+        }
     }
 
     override fun onDestroy() {
@@ -1246,6 +1606,8 @@ class EdgeLMService : Service() {
         runCatching { batchedSession?.shutdown() }; batchedSession = null
         if (embedHandle != 0L) { runCatching { NativeBridge.unloadModel(embedHandle) }; embedHandle = 0 }
         if (visionHandle != 0L) { runCatching { NativeBridge.unloadVisionModel(visionHandle) }; visionHandle = 0 }
+        if (audioHandle != 0L) { runCatching { NativeBridge.unloadVisionModel(audioHandle) }; audioHandle = 0 }
+        if (asrHandle != 0L) { runCatching { NativeBridge.unloadAsrModel(asrHandle) }; asrHandle = 0 }
         cancelIdleUnload(); idleExecutor.shutdownNow()
         worker.shutdownNow()
         session?.let { engine.unload(it) }
