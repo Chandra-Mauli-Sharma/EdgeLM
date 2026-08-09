@@ -44,7 +44,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.Chandra-Mauli-Sharma.EdgeLM:sdk:0.1.0")
+    implementation("com.github.Chandra-Mauli-Sharma.EdgeLM:sdk:0.2.0")
 }
 ```
 
@@ -73,6 +73,33 @@ lifecycleScope.launch {
 
 That's it. Pass the same `sessionId` on later calls and the runtime keeps the
 conversation in its warm KV cache, so follow-ups don't re-process earlier turns.
+
+## Beyond chat
+
+The same SDK does vision and speech, in the same shape — a cold `Flow<String>`:
+
+```kotlin
+EdgeLM.caption(context, photoUri)            // describe an image
+EdgeLM.liveTranscribe()                      // captions while the user speaks
+EdgeLM.askByVoice(wav) { heard -> show(heard) }   // spoken question → answer
+
+val rec = EdgeLM.recorder()                  // 16 kHz mono capture the runtime expects
+rec.start(); /* … */ val wav = rec.stop()
+```
+
+Unlike `chat`, these are **not** merged in for you. Declare only what you use — an app that
+never touches images shouldn't advertise that it might:
+
+```xml
+<uses-permission android:name="ai.edgelm.VISION" />
+<uses-permission android:name="ai.edgelm.AUDIO" />
+<!-- Android's own mic permission, requested at runtime as usual -->
+<uses-permission android:name="android.permission.RECORD_AUDIO" />
+```
+
+Both EdgeLM capabilities are grant-on-first-use, so there's no consent screen to launch.
+The user still needs the matching model installed in the Runtime app — if it isn't, the
+Flow fails with a readable "model unavailable" message rather than hanging.
 
 ## Where to go next
 

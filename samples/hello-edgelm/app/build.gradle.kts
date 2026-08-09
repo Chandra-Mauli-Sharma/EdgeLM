@@ -5,12 +5,14 @@ plugins {
 
 android {
     namespace = "com.example.helloedgelm"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.helloedgelm"
         minSdk = 26
-        targetSdk = 35
+        // Play requires the target within a year of the latest release (API 36 from
+        // 31 Aug 2026). A sample that models an out-of-date target teaches the wrong thing.
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
     }
@@ -26,7 +28,7 @@ dependencies {
     // Pulls the thin client SDK (and its :contract) from JitPack. The permission
     // and package <queries> to reach the runtime come in automatically via manifest
     // merge — you don't touch AndroidManifest.xml.
-    implementation("com.github.Chandra-Mauli-Sharma.EdgeLM:sdk:0.1.0")
+    implementation("com.github.Chandra-Mauli-Sharma.EdgeLM:sdk:0.2.0")
     // ──────────────────────────────────────────────────────────────────────────
 
     implementation("androidx.activity:activity-ktx:1.9.0")

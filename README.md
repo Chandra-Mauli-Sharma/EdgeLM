@@ -18,13 +18,27 @@
   <img alt="On-device" src="https://img.shields.io/badge/AI-on--device-9BFF3C">
 </p>
 
-EdgeLM is a shared, on-device AI runtime for Android. It runs language models
-**directly on your phone** — privately, offline, and shared by every app that wants to
-use AI. Download a model once, and any EdgeLM-powered app can use it, instead of each
+EdgeLM is a shared, on-device AI runtime for Android. It runs **chat, vision, speech and
+search directly on your phone** — privately, offline, and shared by every app that wants
+to use AI. Download a model once, and any EdgeLM-powered app can use it, instead of each
 app bundling and running its own.
 
 Think of it as a system service for on-device intelligence: one place that holds the
-model, so your apps get AI without sending your data to the cloud.
+models, so your apps get AI without sending your data to the cloud.
+
+## What it can do
+
+| | | |
+|---|---|---|
+| **Chat** | streaming, multi-turn | `EdgeLM.chat(...)` |
+| **Vision** | describe a photo, read a screenshot | `EdgeLM.caption(...)` |
+| **Speech → text** | live captions and transcription | `EdgeLM.liveTranscribe()` |
+| **Voice Q&A** | speak a question, get an answer | `EdgeLM.askByVoice(...)` |
+| **Search** | on-device embeddings + local vector index | `/v1/embeddings`, `/v1/edge/rag` |
+| **Agents & tools** | app-registered webhooks, brokered through the firewall | `/v1/edge/agent` |
+
+Each is a separate capability an app must declare and the user can revoke, and each loads
+its model on demand and frees it when idle.
 
 ## Screenshots
 
@@ -74,6 +88,25 @@ enough memory:
 
 Keep several installed and switch between them instantly, with no re-download.
 
+Beyond chat — install only what you use:
+
+| In the app | Model | Size | Good for |
+|---|---|---|---|
+| Quick Listener | Whisper base.en | 58 MB | Live captions, transcription |
+| Careful Listener | Whisper small.en | 190 MB | Accents, noise, proper nouns |
+| Vision Assistant | SmolVLM 500M | 520 MB | Captioning photos |
+| Sharp Vision | Qwen2.5-VL 3B | 2.2 GB | Reading screenshots and documents |
+| Audio Companion | LFM2-Audio 1.5B | 1.5 GB | Questions about a recording |
+| Search Brain | BGE small | 34 MB | Semantic search over your notes |
+
+> **On choosing a speech model.** For transcription, use a Whisper model — it's
+> purpose-built and small. The speech-LLMs (`kind="audio"`) exist for questions *about*
+> audio, where tone matters. Their cost is dominated by the audio encoder, and encoders
+> that pad every clip to a fixed 30-second window are unusable on a phone: Ultravox
+> measured **962 s for one short utterance** on an 8 GB device and never completed, while
+> LFM2-Audio's variable-length conformer did the same job in **25 s**. See
+> [`docs/PHASE2-SPEECH.md`](docs/PHASE2-SPEECH.md).
+
 ## Privacy
 
 EdgeLM collects no personal data. Prompts and responses are processed on your device
@@ -91,21 +124,66 @@ Add on-device AI to your app in a few lines — no model weights to ship or mana
 repositories { maven { url = uri("https://jitpack.io") } }
 
 // app/build.gradle.kts
-implementation("com.github.Chandra-Mauli-Sharma.EdgeLM:sdk:0.1.0")
+implementation("com.github.Chandra-Mauli-Sharma.EdgeLM:sdk:0.2.0")
 ```
 
-**2. Stream tokens** (a cold `Flow<String>`; the runtime app must be installed):
+**2. Call it.** Every capability is a cold `Flow<String>` — collect to start, cancel the
+scope to stop. The runtime app must be installed.
 
 ```kotlin
 EdgeLM.initialize(context)
-EdgeLM.chat(model = "default", prompt = "Hello", sessionId = "chat-1")
-    .collect { token -> /* stream */ }
+
+EdgeLM.chat("default", "Hello", sessionId = "chat-1").collect { print(it) }
+
+EdgeLM.caption(context, photoUri).collect { print(it) }   // what's in this image?
+EdgeLM.liveTranscribe().collect { print(it) }             // captions as you speak
+EdgeLM.askByVoice(wav) { heard -> show(heard) }           // speak a question, get an answer
 ```
 
-The permission and package visibility come in automatically via manifest merge, and the
-runtime serves apps by priority. **Runnable sample: [`samples/hello-edgelm`](samples/hello-edgelm)**
-(clone → `./gradlew installDebug`) · **full guide: [`docs/INTEGRATION.md`](docs/INTEGRATION.md)**
-· architecture & release kit in [`docs/`](docs/).
+`USE_RUNTIME` and package visibility come in via manifest merge. The other capabilities are
+opt-in — declare only what you use, because an app that never touches images shouldn't
+advertise that it might:
+
+```xml
+<uses-permission android:name="ai.edgelm.VISION" />
+<uses-permission android:name="ai.edgelm.AUDIO" />
+<uses-permission android:name="android.permission.RECORD_AUDIO" />
+```
+
+**Runnable sample: [`samples/hello-edgelm`](samples/hello-edgelm)** (clone →
+`./gradlew installDebug`) · **full guide: [`docs/INTEGRATION.md`](docs/INTEGRATION.md)** ·
+architecture & release kit in [`docs/`](docs/).
+
+## EdgeLM Hub — desktop console
+
+A desktop app that talks to the runtime on your phone over `adb forward`: pull models,
+watch throughput and benchmarks, test chat/vision/speech, manage the firewall, and read the
+device log without leaving the window.
+
+Download from [Releases](https://github.com/Chandra-Mauli-Sharma/EdgeLM/releases)
+(Windows, macOS, Linux), or run it from source:
+
+```bash
+cd hub-desktop && npm ci && npm start
+```
+
+Builds are unsigned — Windows SmartScreen warns on first run, and macOS needs
+right-click → Open.
+
+## Building from source
+
+```bash
+git clone --recurse-submodules https://github.com/Chandra-Mauli-Sharma/EdgeLM
+./gradlew :runtime-service:installDebug
+```
+
+⚠️ **`--recurse-submodules` is not optional.** llama.cpp *and* whisper.cpp are submodules.
+If whisper.cpp is missing, CMake disables speech-to-text with a warning and the build still
+succeeds — leaving you an APK that silently can't transcribe. Already cloned? Run
+`git submodule update --init --recursive`.
+
+Iterating against a single arm64 phone? `-Pedgelm.abi=arm64-v8a` halves both the native
+build time and the APK's native payload.
 
 ---
 
