@@ -112,11 +112,17 @@
 
   /* features */
   .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+  /* Five capabilities don't divide into four columns; let them flow and wrap evenly. */
+  .cap5{grid-template-columns:repeat(auto-fit,minmax(215px,1fr))}
   @media(max-width:900px){.grid4{grid-template-columns:repeat(2,1fr)}}
   @media(max-width:520px){.grid4{grid-template-columns:1fr}}
   .feat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px;transition:.18s}
   .feat:hover{border-color:#33413f;transform:translateY(-3px)}
-  .feat .ic{font-size:26px;margin-bottom:14px}
+  /* Feature icons are vectors, not emoji: emoji render differently on every OS and can't
+     be recoloured, which makes them impossible to hold to a brand. Stroke inherits
+     currentColor so one sprite serves every accent. */
+  .feat .ic{width:28px;height:28px;margin-bottom:16px;color:var(--signal)}
+  .feat .ic svg{width:100%;height:100%;display:block}
   .feat h3{font-size:18px;font-weight:700;margin-bottom:8px}
   .feat p{color:var(--fog);font-size:14.5px}
 
@@ -143,6 +149,8 @@
 
   /* models */
   .models{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+  /* Sub-heading inside a section, for the second model group. */
+  .sub-h{font-size:clamp(20px,2.4vw,26px);font-weight:750;letter-spacing:-.5px;margin:44px 0 10px}
   .model{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
   .model .n{font-weight:700;font-size:16.5px}
   .model .m{font-family:var(--mono);font-size:12px;color:var(--steel);margin:6px 0 12px}
@@ -195,6 +203,7 @@
     </a>
     <div class="links">
       <a href="#features">Features</a>
+      <a href="#capabilities">Capabilities</a>
       <a href="#how">How it works</a>
       <a href="#models">Models</a>
       <a href="#developers">Developers</a>
@@ -205,13 +214,62 @@
   </div>
 </nav>
 
+<!-- Icon sprite. Defined once, referenced with <use> — keeps the markup readable and means
+     a shape is corrected in one place. All drawn on a 24 grid with 1.8 stroke and round
+     caps, matching the desktop console and the Android app so the three read as one product. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <g id="i-lock" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+    </g>
+    <g id="i-offline" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 8.8a16 16 0 0 1 6-3.4M22 8.8a16 16 0 0 0-6-3.4M5.5 12.5a11 11 0 0 1 3-1.8M18.5 12.5a11 11 0 0 0-3-1.8M9 16.2a6 6 0 0 1 6 0M12 20h.01"/><path d="M3 3l18 18"/>
+    </g>
+    <g id="i-share" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3 3 7.5l9 4.5 9-4.5L12 3Z"/><path d="M3 16.5 12 21l9-4.5M3 12l9 4.5L21 12"/>
+    </g>
+    <g id="i-nocost" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>
+    </g>
+    <g id="i-chat" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+    </g>
+    <g id="i-vision" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M3 16.5 8.5 12l5.5 4.5L17 14l4 3.5"/>
+    </g>
+    <g id="i-mic" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 19v3"/>
+    </g>
+    <g id="i-search" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>
+    </g>
+    <g id="i-tools" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0V8ZM12 17v5"/>
+    </g>
+    <g id="i-permissions" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/>
+      <rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><path d="M14 17.5l2.2 2.2L21 15"/>
+    </g>
+    <g id="i-shield" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M9 11.5l2.2 2.2L15.5 9.5"/>
+    </g>
+    <g id="i-verified" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2.5 14.6 5l3.5.2.2 3.5L21 12l-2.7 2.6-.2 3.5-3.5.2L12 21.5 9.4 19l-3.5-.2-.2-3.5L3 12l2.7-2.6.2-3.5L9.4 5 12 2.5Z"/><path d="M9 12l2.2 2.2L15.5 10"/>
+    </g>
+    <g id="i-notelemetry" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 20a8 8 0 0 1 8-8M4 20h4M12 20a8 8 0 0 0-3.3-6.5"/><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>
+    </g>
+  </defs>
+</svg>
+
 <header id="top">
   <div class="wrap hero">
     <div>
       <span class="eyebrow">THE ANDROID AI RUNTIME</span>
       <h1>AI that runs on <span class="grad">your phone</span>.</h1>
-      <p class="sub">EdgeLM runs language models directly on your device — private, offline, and
-      shared by every app. Download a model once; any EdgeLM-powered app can use it.</p>
+      <p class="sub">EdgeLM runs AI directly on your device — chat, vision, speech and search,
+      private and offline, shared by every app. Download a model once; any EdgeLM-powered app
+      can use it.</p>
       <div class="cta">
         <a href="https://play.google.com/store/apps/details?id=ai.edgelm.runtime" target="_blank" rel="noopener"><img class="playbadge" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play"></a>
         <a class="btn btn-g" href="#developers">For developers →</a>
@@ -228,7 +286,8 @@
   <div class="wrap">
     <div class="stats">
       <div class="stat"><b data-count="23" data-suffix=" tok/s">0</b><span>on-device decode speed</span></div>
-      <div class="stat"><b data-count="5">0</b><span>models to choose from</span></div>
+      <div class="stat"><b data-count="5">0</b><span>things it can do</span></div>
+      <div class="stat"><b data-count="15">0</b><span>models to choose from</span></div>
       <div class="stat"><b data-count="100" data-suffix="%">0</b><span>private &amp; offline</span></div>
     </div>
   </div>
@@ -241,10 +300,44 @@
     <p class="lead">Most AI apps send your words to a server. EdgeLM keeps everything on the phone —
     faster, private, and free of per-request cloud costs.</p>
     <div class="grid4">
-      <div class="feat"><div class="ic">🔒</div><h3>Private by design</h3><p>Your prompts and the AI's replies never leave your device. No cloud, no account, no tracking, no ads.</p></div>
-      <div class="feat"><div class="ic">✈️</div><h3>Works offline</h3><p>Once a model is downloaded, EdgeLM runs with no internet at all — on a plane, in a tunnel, anywhere.</p></div>
-      <div class="feat"><div class="ic">⚡</div><h3>Shared &amp; efficient</h3><p>One model, loaded once and served to every app — so a second app adds almost no extra memory.</p></div>
-      <div class="feat"><div class="ic">∅</div><h3>No cloud cost</h3><p>Nothing to pay per request and no network round-trips. The compute you already own does the work.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24"><use href="#i-lock"/></svg></div><h3>Private by design</h3><p>Your prompts and the AI's replies never leave your device. No cloud, no account, no tracking, no ads.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24"><use href="#i-offline"/></svg></div><h3>Works offline</h3><p>Once a model is downloaded, EdgeLM runs with no internet at all — on a plane, in a tunnel, anywhere.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24"><use href="#i-share"/></svg></div><h3>Shared &amp; efficient</h3><p>One model, loaded once and served to every app — so a second app adds almost no extra memory.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24"><use href="#i-nocost"/></svg></div><h3>No cloud cost</h3><p>Nothing to pay per request and no network round-trips. The compute you already own does the work.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Capabilities. The site described a chat-only product long after the runtime grew
+     vision, speech, search and agents; this is the section that was missing. -->
+<section id="capabilities">
+  <div class="wrap">
+    <div class="kicker">WHAT IT CAN DO</div>
+    <h2>More than <span class="grad">chat</span>.</h2>
+    <p class="lead">One runtime, five capabilities — each one a model any app on your phone can
+    ask for, and each one gated by its own permission you can revoke.</p>
+    <div class="grid4 cap5">
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24"><use href="#i-chat"/></svg></div><h3>Chat</h3><p>Streaming conversation with multi-turn memory. Ask a follow-up and it remembers, without resending the whole thread.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24"><use href="#i-vision"/></svg></div><h3>Vision</h3><p>Describe a photo, read a screenshot, answer questions about what's in an image — locally.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24"><use href="#i-mic"/></svg></div><h3>Speech</h3><p>Live captions as you talk, and transcription that runs faster than people speak. Nothing is uploaded.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24"><use href="#i-search"/></svg></div><h3>Search your notes</h3><p>On-device embeddings and a local index, so an app can answer from your documents without sending them anywhere.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24"><use href="#i-tools"/></svg></div><h3>Agents &amp; tools</h3><p>The model can call tools an app registers — and every outbound call passes the firewall first.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- The data-flow firewall is the most differentiated thing here and appeared nowhere. -->
+<section id="privacy-control">
+  <div class="wrap">
+    <div class="kicker">YOU DECIDE</div>
+    <h2>Private isn't a promise. It's <span class="grad">architecture</span>.</h2>
+    <p class="lead">"On-device" only means something if you can see and control what leaves.
+    EdgeLM makes that a mechanism, not a policy page.</p>
+    <div class="grid4">
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24"><use href="#i-permissions"/></svg></div><h3>Per-app permissions</h3><p>Chat, vision, speech and search are separate grants. An app that wants your microphone has to say so, and you can revoke it.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24"><use href="#i-shield"/></svg></div><h3>Data-flow firewall</h3><p>When an agent tries to reach the internet, the destination is checked against rules you set — and data that came from your device is tracked separately.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24"><use href="#i-verified"/></svg></div><h3>Verified downloads</h3><p>Every model is checked against its SHA-256 before it's installed. A tampered file is deleted, not loaded.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24"><use href="#i-notelemetry"/></svg></div><h3>No telemetry</h3><p>No accounts, no analytics, no ads. There is no server to send anything to.</p></div>
     </div>
   </div>
 </section>
@@ -300,6 +393,18 @@
       <div class="model"><div class="n">Pro Assistant</div><div class="m">Llama 3.2 3B · Capable</div><p>Higher-quality writing and thinking. Best on newer phones.</p></div>
       <div class="model"><div class="n">Expert Assistant</div><div class="m">Phi-3.5 mini · Most capable</div><p>Best for tricky questions, math, and coding help.</p></div>
     </div>
+
+    <h3 class="sub-h">Beyond chat</h3>
+    <p class="lead">Vision, speech and search are separate downloads — install only what you
+    actually use, and the runtime loads each one on demand and frees it when idle.</p>
+    <div class="models">
+      <div class="model"><div class="n">Quick Listener</div><div class="m">Whisper base · 58 MB</div><p>Speech to text, fast enough for live captions as you speak.</p></div>
+      <div class="model"><div class="n">Careful Listener</div><div class="m">Whisper small · 190 MB</div><p>More accurate with accents, noise and proper nouns.</p></div>
+      <div class="model"><div class="n">Vision Assistant</div><div class="m">SmolVLM 500M · Tiny</div><p>Captions photos and answers simple questions about them.</p></div>
+      <div class="model"><div class="n">Sharp Vision</div><div class="m">Qwen2.5-VL 3B · Capable</div><p>Actually reads screenshots and documents. Newer phones.</p></div>
+      <div class="model"><div class="n">Audio Companion</div><div class="m">LFM2-Audio 1.5B</div><p>Answers questions about a recording — hears tone, not just words.</p></div>
+      <div class="model"><div class="n">Search Brain</div><div class="m">BGE small · 34 MB</div><p>Understands meaning so apps can search your notes privately.</p></div>
+    </div>
   </div>
 </section>
 
@@ -313,19 +418,25 @@
       <pre><code><span class="com">// build.gradle</span>
 implementation(<span class="str">"ai.edgelm:sdk:0.1.0"</span>)
 
-<span class="com">// stream a reply — runs entirely on device</span>
-EdgeLM.<span class="fn">chat</span>(
-    prompt = <span class="str">"Explain on-device AI"</span>,
-    sessionId = <span class="str">"chat-1"</span>
-) { token -&gt; append(token) }
+<span class="com">// every capability is a cold Flow — collect to start,</span>
+<span class="com">// cancel the scope to stop. All on device.</span>
+EdgeLM.<span class="fn">chat</span>(<span class="str">"default"</span>, <span class="str">"Explain on-device AI"</span>, sessionId = <span class="str">"chat-1"</span>)
+    .<span class="fn">collect</span> { token -&gt; append(token) }
+
+EdgeLM.<span class="fn">caption</span>(context, photoUri)      <span class="com">// what's in this image?</span>
+EdgeLM.<span class="fn">liveTranscribe</span>()                 <span class="com">// captions as you speak</span>
+EdgeLM.<span class="fn">askByVoice</span>(wav)                  <span class="com">// speak a question, get an answer</span>
 
 <span class="com">// graceful if the runtime isn't installed</span>
 EdgeLM.<span class="fn">promptInstall</span>(context)</code></pre>
       <ul>
         <li><strong>One shared model</strong> across every app — no per-app weights, minimal extra memory.</li>
-        <li><strong>Permission-gated</strong> — apps request access; the runtime serves them by priority.</li>
-        <li><strong>Streaming + sessions</strong> — token callbacks and multi-turn context out of the box.</li>
+        <li><strong>Chat, vision and speech</strong> from the same SDK — four lines each, no inference engine to ship.</li>
+        <li><strong>Permission-gated</strong> — declare the capabilities you use; the user can revoke any of them.</li>
+        <li><strong>Streaming + sessions</strong> — Kotlin Flows and multi-turn context out of the box.</li>
         <li><strong>OpenAI-compatible</strong> HTTP shim for local tools during development.</li>
+        <li><strong>Desktop console</strong> — pull models, watch throughput, test every capability
+        and read the device log, over adb.</li>
       </ul>
       <a class="btn btn-g" href="integration.html" style="margin-top:20px;display:inline-flex">Full integration guide →</a>
     </div>
@@ -350,6 +461,7 @@ EdgeLM.<span class="fn">promptInstall</span>(context)</code></pre>
     <span>© 2026 EdgeLM · On-device. Private. Offline.</span>
     <span class="links">
       <a href="#features">Features</a>
+      <a href="#capabilities">Capabilities</a>
       <a href="#developers">Developers</a>
       <a href="integration.html">Integration guide</a>
       <a href="learn.html">Learn AI</a>

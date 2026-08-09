@@ -4,19 +4,44 @@ Image input for the runtime (arch-doc Part 12). Reuses the **multi-model residen
 embeddings work established. This is the largest native increment in Phase 2, so it's
 specified against the actual code and llama.cpp's `mtmd` API rather than written blind.
 
-> **Status: BUILT, unbuilt/first-compile, behind `-DEDGELM_VISION=ON`.** The full path is
-> wired: `vision_runner.{h,cpp}` (mtmd), JNI, `NativeBridge`, service `/v1/edge/caption`,
-> a SmolVLM catalog entry (LLM + mmproj), and `edgelm caption`. The uncertain part is the
-> **CMake mtmd build integration** (`add_subdirectory(tools/mtmd)` + link `mtmd`) — verify
-> on device; `tools/mtmd` is normally built only under `LLAMA_BUILD_TOOLS`.
+> **Status: BUILT, unbuilt/first-compile, `-DEDGELM_VISION=ON` is now ON by default.** The
+> full path is wired: `vision_runner.{h,cpp}` (mtmd), JNI, `NativeBridge`, service
+> `/v1/edge/caption`, **the AIDL contract + SDK (`EdgeLM.caption`)**, a demo-app image
+> picker, a SmolVLM catalog entry (LLM + mmproj), and `edgelm caption`. The uncertain part
+> is the **CMake mtmd build integration** (`add_subdirectory(tools/mtmd)` + link `mtmd`) —
+> verify on device; `tools/mtmd` is normally built only under `LLAMA_BUILD_TOOLS`.
 
 ## Activation (device)
 
-1. Build with the flag: add `arguments += "-DEDGELM_VISION=ON"` to the runtime's
-   `externalNativeBuild { cmake { ... } }`, then `installDebug`. (Off → the vision JNI
-   stubs return 0; `/v1/edge/caption` reports "unavailable".)
+1. The flag is already on (`runtime-service/build.gradle.kts` →
+   `arguments += "-DEDGELM_VISION=ON"`); just `installDebug`. Turning it off leaves the
+   vision JNI stubs returning 0, and every surface degrades to "vision model unavailable".
 2. `edgelm pull smolvlm-500m` (fetches the LLM **and** its mmproj projector).
 3. `edgelm caption path/to/photo.jpg "What is in this image?"`.
+
+## App-facing API (Binder + SDK)
+
+Vision is no longer HTTP/CLI-only — a third-party Android app reaches it through the same
+one-import SDK as chat:
+
+```kotlin
+// AndroidManifest.xml:  <uses-permission android:name="ai.edgelm.VISION" />
+EdgeLM.caption(context, imageUri, "What is in this image?")
+    .collect { chunk -> output.append(chunk) }     // streams, cancels with the scope
+```
+
+- **Contract** — `IEdgeLMService.describeImage(prompt, ParcelFileDescriptor, ITokenCallback)`,
+  appended at the end of the AIDL for ABI stability. A `ParcelFileDescriptor`, not a
+  `byte[]`: a Binder transaction caps around 1 MB and photos routinely exceed it. The SDK
+  opens a pipe, hands over the read end, and pumps the payload on a daemon thread (writing
+  from the calling thread would deadlock past the 64 KB pipe buffer).
+- **Gate** — VISION, resolved from the kernel-verified calling UID, exactly like CHAT.
+  Grant-on-first-use, so no consent screen; the app must still *declare* the permission.
+- **Service** — reads the fd to EOF with a 32 MB cap (an unbounded read is an OOM handed to
+  us by the caller), then runs the shared `multimodalGenerate` on the worker pool, so no
+  Binder thread ever blocks on a multi-second decode. `cancel(requestId)` works as for chat.
+- **Demo** — `demo-app-a` has a "Describe an image" button (`GetContent`, so it works on
+  every API 26+ device rather than needing the photo-picker backport).
 
 Watch logcat `edgelm-vision`: `vision model up: vision=1 ...` then `produced N tokens`.
 Expect first-compile fixes around the `mtmd` build + API (it's marked experimental).
