@@ -20,8 +20,10 @@ class LlamaCppEngine : InferenceEngine {
     override fun supports(spec: ModelSpec): Boolean = spec.format == "gguf"
     override fun canRunOn(device: DeviceProfile): Boolean = true
 
+    // Use the spec's declared format, not a hardcoded "gguf": whisper ASR models are ggml
+    // ".bin", and saving one as ".gguf" would make it invisible to the loader that wants it.
     override fun artifactFor(spec: ModelSpec): ModelArtifact? =
-        if (spec.url.isNotEmpty()) ModelArtifact(spec.url, "gguf") else null
+        if (spec.url.isNotEmpty()) ModelArtifact(spec.url, spec.format) else null
 
     /** Boxes the native handle returned by [NativeBridge.loadModel]. */
     private class Handle(val value: Long) : InferenceEngine.Session
