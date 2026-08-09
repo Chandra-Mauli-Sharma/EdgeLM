@@ -63,7 +63,10 @@ jobs:
           # No Apple Developer cert in CI; without this electron-builder fails on macOS
           # rather than producing an unsigned build.
           CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: npx electron-builder --publish never
+        # Version PINNED. `npx electron-builder` resolves to whatever is latest at run time,
+        # so an upstream release can break a build that passed yesterday — and its config
+        # schema is strict, rejecting keys that were valid in earlier versions.
+        run: npx --yes electron-builder@26.15.3 --publish never
 
       - name: Attach to the release
         if: startsWith(github.ref, 'refs/tags/')

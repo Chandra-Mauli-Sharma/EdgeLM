@@ -29,9 +29,7 @@
       "target": "AppImage",
       "icon": "assets/icon.png",
       "category": "Development",
-      "synopsis": "Desktop console for the EdgeLM on-device AI runtime",
-      "desktopName": "edgelm-hub.desktop",
-      "syncDesktopName": true
+      "synopsis": "Desktop console for the EdgeLM on-device AI runtime"
     }
   }
 }
