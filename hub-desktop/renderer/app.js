@@ -171,8 +171,16 @@ async function loadModels() {
     else state.push(`<span class="badge gray">not installed</span>`);
     if (m.kind && m.kind !== "chat") state.push(`<span class="badge gray">${esc(m.kind)}</span>`);
     if (m.pinned_version >= 0) state.push(`<span class="badge amber">pinned v${m.pinned_version}</span>`);
+    // Models the device can't run are shown but not offered — the runtime refuses the pull
+    // anyway, so a live Pull button would just produce a confusing error.
+    if (m.fits_device === false) {
+      state.push(`<span class="badge amber" title="Needs ${Math.round((m.min_ram_mb || 0) / 1024)} GB RAM">too big for this device</span>`);
+    }
     const actions = [];
-    if (!m.installed) actions.push(`<button class="btn sm" data-pull="${esc(m.id)}">Pull</button>`);
+    if (m.fits_device === false && !m.installed) {
+      actions.push(`<span class="muted mono">needs ${Math.round((m.min_ram_mb || 0) / 1024)} GB</span>`);
+    }
+    else if (!m.installed) actions.push(`<button class="btn sm" data-pull="${esc(m.id)}">Pull</button>`);
     else if (m.ready === false) actions.push(`<button class="btn sm" data-pull="${esc(m.id)}">Finish</button>`);
     else {
       // Only chat models are activated. Vision/speech/embed load on demand for whichever

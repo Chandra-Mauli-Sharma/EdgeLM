@@ -399,9 +399,9 @@ class RuntimeActivity : ComponentActivity() {
             // jargon-free one-liner. No model names, params, context, or RAM figures.
             card.addView(label("${ModelCatalog.hintFor(spec)}  ·  ${fmtMb(ModelCatalog.totalSizeMb(spec))} to download",
                 12.5f, steel, false).apply { setPadding(0, dp(7), 0, 0) })
-            if (deviceRamMb in 1 until spec.minRamMb) {
-                card.addView(label("⚠ May be too big for this phone.", 12f, amber, false)
-                    .apply { setPadding(0, dp(5), 0, 0) })
+            if (!ModelCatalog.fitsDevice(spec, deviceRamMb)) {
+                card.addView(label("Not available on this phone — ${ModelCatalog.ramRequirement(spec)}.",
+                    12f, amber, false).apply { setPadding(0, dp(5), 0, 0) })
             }
             card.addView(label(spec.simpleTagline, 13f, fog, false).apply { setPadding(0, dp(8), 0, dp(2)) })
         } else {
@@ -411,9 +411,11 @@ class RuntimeActivity : ComponentActivity() {
             card.addView(label(
                 "$sizeText  ·  ${spec.ctx} context  ·  ${spec.license}  ·  needs ~${gbFromMb(spec.minRamMb)} GB RAM",
                 12f, steel, false).apply { setPadding(0, dp(7), 0, 0) })
-            if (deviceRamMb in 1 until spec.minRamMb) {
-                card.addView(label("⚠ May exceed this device's RAM — could fail to load.", 12f, amber, false)
-                    .apply { setPadding(0, dp(5), 0, 0) })
+            if (!ModelCatalog.fitsDevice(spec, deviceRamMb)) {
+                card.addView(label(
+                    "Blocked: ${ModelCatalog.ramRequirement(spec)}, this device has " +
+                        "~${gbFromMb(deviceRamMb)} GB. It would load but run far too slowly to use.",
+                    12f, amber, false).apply { setPadding(0, dp(5), 0, 0) })
             }
             card.addView(label(spec.blurb, 13f, fog, false).apply { setPadding(0, dp(8), 0, dp(2)) })
             card.addView(label("Best for: ${spec.useCase}", 12.5f, Color.parseColor("#9DBE7A"), false)
@@ -615,6 +617,16 @@ class RuntimeActivity : ComponentActivity() {
                     row.actionBtn.isEnabled = !busyElsewhere
                     row.secondaryBtn.visibility = View.VISIBLE
                     row.secondaryBtn.text = "Remove"
+                }
+                // Hard RAM gate. Shown-and-disabled rather than hidden: the user should see
+                // the model exists and why it isn't available, instead of wondering where the
+                // feature went. Only blocks DOWNLOAD — anything already installed still runs.
+                !ModelCatalog.fitsDevice(spec, deviceRamMb) -> {
+                    row.actionBtn.text = ModelCatalog.ramRequirement(spec)
+                    row.actionBtn.background = ghostBg()
+                    row.actionBtn.setTextColor(steel)
+                    row.actionBtn.isEnabled = false
+                    row.secondaryBtn.visibility = View.GONE
                 }
                 else -> {
                     // Multimodal models are two artifacts; quoting only the LLM's size would

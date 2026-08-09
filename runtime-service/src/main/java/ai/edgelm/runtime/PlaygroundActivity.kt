@@ -950,9 +950,18 @@ class PlaygroundActivity : ComponentActivity() {
             }
         }
     }
-    /** Speak replies only when the question was ASKED by voice — a spoken answer to a typed
-     *  message is startling, and in a shared space, unwelcome. Toggleable. */
-    private var speakReplies = true
+    /**
+     * Spoken replies are **opt-in**, and that is a privacy commitment, not a preference.
+     *
+     * TTS is the device's own engine, and some engines fetch or stream voice data — the one
+     * part of EdgeLM that may touch the network. privacy.html states plainly that spoken
+     * replies are off unless you turn them on; defaulting this to true would make that
+     * statement false, and quietly break the offline promise for anyone who never looked.
+     *
+     * Even when enabled, only questions ASKED by voice are spoken: a typed message getting
+     * read aloud is startling, and in a shared space, unwelcome.
+     */
+    private var speakReplies = false
     private var replyShouldSpeak = false
 
     private fun clearChat() {

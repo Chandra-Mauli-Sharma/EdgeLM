@@ -445,6 +445,27 @@ object ModelCatalog {
     /** True if this model is a chat pick — the only kind the user activates. */
     fun isActivatable(spec: ModelSpec): Boolean = spec.kind == "chat"
 
+    /**
+     * Can this device actually run [spec]? A HARD gate, not a warning.
+     *
+     * `minRamMb` used to only print "may be too big" while leaving Download enabled, which is
+     * the wrong shape for a failure that isn't graceful: Ultravox on an 8 GB phone took over
+     * 960 seconds for one utterance and never finished. A user who taps through a soft warning
+     * doesn't conclude "my phone is small", they conclude the app is broken.
+     *
+     * [ramMb] of 0 means we couldn't read it — allow, rather than block everything on a device
+     * we failed to measure.
+     */
+    fun fitsDevice(spec: ModelSpec, ramMb: Int): Boolean =
+        ramMb <= 0 || ramMb >= spec.minRamMb
+
+    /** "needs 8 GB" — for the disabled button and the refusal message. */
+    fun ramRequirement(spec: ModelSpec): String {
+        val gb = spec.minRamMb / 1024.0
+        return if (gb >= 1) "needs ${if (gb % 1.0 == 0.0) gb.toInt().toString() else "%.1f".format(gb)} GB RAM"
+        else "needs ${spec.minRamMb} MB RAM"
+    }
+
     /** Multimodal models ship two artifacts; the projector is the second half. */
     fun needsProjector(spec: ModelSpec): Boolean = spec.mmprojUrl != null
 

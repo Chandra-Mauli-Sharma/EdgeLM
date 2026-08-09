@@ -580,9 +580,17 @@ class EdgeLMService : Service() {
 
     // ---- Hub control surface for the CLI (Part 10/13) -------------------------
 
+    /** Total physical RAM in MB, or 0 if it can't be read (in which case gates stay open). */
+    private fun deviceRamMb(): Int = runCatching {
+        val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+        val mi = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        (mi.totalMem / (1024 * 1024)).toInt()
+    }.getOrDefault(0)
+
     /** Catalog JSON: every model + its installed/active/version/family/pinned state. */
     private fun edgeCatalogJson(): String {
         val active = ModelStore.activeId(this)
+        val ram = deviceRamMb()
         val arr = org.json.JSONArray()
         ModelCatalog.models.forEach { spec ->
             val installed = ModelStore.isInstalled(this, spec.id)
@@ -603,6 +611,10 @@ class EdgeLMService : Service() {
                 .put("installed", installed)
                 .put("mmproj_installed", mmprojInstalled)
                 .put("ready", installed && mmprojInstalled)
+                // So the Hub can grey out what this device can't run, instead of offering a
+                // Pull that the runtime will refuse.
+                .put("min_ram_mb", spec.minRamMb)
+                .put("fits_device", ModelCatalog.fitsDevice(spec, ram))
                 .put("active", spec.id == active)
                 .put("pinned_version", ai.edgelm.runtime.Hub.pinnedVersion(this, spec.id) ?: -1))
         }
@@ -614,6 +626,16 @@ class EdgeLMService : Service() {
         val spec = ai.edgelm.runtime.Hub.resolve(this, model)
             ?: return org.json.JSONObject()
                 .put("error", "could not resolve '$model' to a device-fit model").toString()
+        // Same RAM gate the picker enforces. The CLI and the desktop Hub both reach this
+        // endpoint directly, so a check that lived only in the Android UI would be trivially
+        // bypassed — and the failure it prevents (a model that loads but is unusably slow)
+        // looks like a broken app, not a too-small phone.
+        if (!ModelCatalog.fitsDevice(spec, deviceRamMb())) {
+            return org.json.JSONObject().put("error",
+                "'${spec.id}' ${ModelCatalog.ramRequirement(spec)}; this device has " +
+                    "~${deviceRamMb() / 1024} GB. It would load but run far too slowly to be usable.")
+                .toString()
+        }
         val req = androidx.work.OneTimeWorkRequestBuilder<ai.edgelm.runtime.DownloadWorker>()
             .setInputData(androidx.work.workDataOf(ai.edgelm.runtime.DownloadWorker.KEY_ID to spec.id))
             .addTag(ai.edgelm.runtime.DownloadWorker.TAG_PREFIX + spec.id)

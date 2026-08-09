@@ -60,11 +60,12 @@
   </div>
 
   <h1>Privacy Policy</h1>
-  <p class="meta">Effective date: 9 July 2026 · App: EdgeLM Runtime (<code>ai.edgelm.runtime</code>)</p>
+  <p class="meta">Effective date: 9 August 2026 · App: EdgeLM Runtime (<code>ai.edgelm.runtime</code>)</p>
 
   <p class="lead">EdgeLM runs AI models <strong>on your device</strong>. It has no user accounts,
-  shows no ads, and does not collect, store, or transmit your personal data. Your prompts and the
-  AI's responses never leave your phone.</p>
+  shows no ads, and does not collect, store, or transmit your personal data. Your prompts, images,
+  recordings and the AI's responses never leave your phone — with one clearly marked exception,
+  <a href="#tts">spoken replies</a>, which use your device's own text-to-speech engine.</p>
 
   <h2>What we collect</h2>
   <p><strong>Nothing.</strong> EdgeLM does not collect, log, or transmit any personal or usage data.
@@ -79,6 +80,13 @@
       is released.</li>
     <li><strong>Conversation context</strong> — Multi-turn context is held only in volatile memory
       for the duration of a session and is discarded when the session is cleared or the runtime stops.</li>
+    <li><strong>Audio you record</strong> — When you use a speech feature, audio is captured only
+      while you have started it, held in memory, transcribed or analysed by a model running on your
+      device, and then discarded. Recordings are <strong>not written to disk and never uploaded</strong>.
+      The microphone is released as soon as you stop, and whenever the app leaves the screen.</li>
+    <li><strong>Images you choose</strong> — An image you pick for captioning is read once, processed
+      on your device, and released. EdgeLM does not browse, index, or retain your photo library; it
+      only receives the single image you select through the system picker.</li>
   </ul>
 
   <h2>Network use</h2>
@@ -96,9 +104,23 @@
     <li><strong>Foreground service / data sync / special use</strong> — to keep the shared runtime and
       an in-progress model download running reliably, with a visible notification, while in use.</li>
     <li><strong>Post notifications</strong> — to show the runtime status and download progress.</li>
+    <li><strong>Microphone</strong> — only for speech features you start yourself: live captions,
+      transcription, and asking a question out loud. Audio is transcribed by a model on your device
+      and is never uploaded. EdgeLM never listens in the background, and there is no wake word.</li>
   </ul>
-  <p>EdgeLM requests no access to your location, contacts, camera, microphone, photos, messages, or
-  files outside its own private app storage.</p>
+  <p>EdgeLM requests no access to your location, contacts, camera, messages, or files outside its own
+  private app storage. It has no permission to browse your photos — an image is only ever handed to it
+  one at a time, by you, through the system picker.</p>
+
+  <h2 id="tts">Spoken replies (text-to-speech)</h2>
+  <p>If you turn on spoken replies, EdgeLM passes the answer text to <strong>your device's own
+  text-to-speech engine</strong> (for example, Google Text-to-Speech) — the same one other apps and
+  Android's accessibility features use. This is a system component, <strong>not part of EdgeLM</strong>,
+  and it is the one feature that may not be fully offline: some engines download or stream voice data,
+  which means the reply text could be handled by that engine's provider under
+  <strong>its</strong> privacy policy, not ours. If that matters to you, install your TTS engine's
+  offline voice data, or leave spoken replies switched off — they are off unless you enable them, and
+  everything else in EdgeLM continues to run entirely on your device.</p>
 
   <h2>Data sharing</h2>
   <p>EdgeLM does not share any data with third parties, because it does not collect any.</p>

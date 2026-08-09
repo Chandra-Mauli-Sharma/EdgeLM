@@ -48,12 +48,57 @@ Play's APK-size / dropped-device warnings before, so verify **before** committin
 
 ## 5. "What's new" (draft)
 
+**This release (speech + vision).** Play caps this field at 500 characters, so the short
+version is what ships; the long one is for the store listing description.
+
+> EdgeLM now hears and sees — all on your phone.
+>
+> • Live captions and transcription that keep up with normal speech
+> • Ask a question out loud and get an answer back
+> • Describe a photo or read a screenshot
+> • New speech and vision models, from 58 MB
+> • Faster, more reliable downloads that resume if interrupted
+>
+> Still no cloud, no account, no tracking.
+
+Ultra-short fallback if the above runs long:
+
+> Speech and vision arrive on-device: live captions, spoken questions, and image
+> understanding — all without leaving your phone. Plus new models from 58 MB and
+> downloads that resume if interrupted.
+
+**Rules for this field** — keep it user-facing. Don't name engines, model architectures, or
+SoCs (no "whisper", "conformer", "llama.cpp", "Adreno"). Say what the person gets.
+
+⚠️ **Do not claim "fully offline" without qualification in this release.** Spoken replies use
+the device's own text-to-speech engine, which may fetch voice data. It ships **off by default**
+and privacy.html explains it — but the store copy shouldn't overstate it.
+
+### Previous release (kept for reference)
+
 > - Faster on-device AI, with GPU acceleration on supported devices.
 > - More reliable model downloads — large downloads now resume automatically if interrupted.
 > - New model options and a smoother first-run setup.
 > - Stability and performance improvements.
 
-(Keep it user-facing; don't name engines/SoCs.)
+## 5b. Data safety form — REQUIRED for this release
+
+`RECORD_AUDIO` is a **new permission**. The Data safety declaration must be updated *before*
+submitting, or review will reject it. Expect a slower review than usual — mic permission draws
+extra scrutiny.
+
+- [ ] **Audio → Voice or sound recordings**: declare as **collected? No.** Audio is captured to
+      memory, transcribed by an on-device model, and discarded; it is never written to disk and
+      never transmitted. Play's "collected" means *transmitted off-device* — this is not that.
+- [ ] **Photos/videos**: also **No**. Images arrive one at a time through the system picker and
+      are released after processing; the app has no photo-library permission.
+- [ ] Confirm **"Data is not encrypted in transit"** is not triggered — the only network traffic
+      is HTTPS model downloads the user initiates.
+- [ ] Re-affirm **no data collected, no data shared** for everything else.
+- [ ] Privacy policy URL still resolves and covers microphone + images + TTS.
+      (`privacy.html` was updated for this release — check it's deployed, not just committed.)
+- [ ] In the store listing, add the **microphone permission rationale** if prompted: speech
+      features the user starts explicitly; no background listening, no wake word.
 
 ## 6. Known caveats going into this release
 
@@ -65,6 +110,28 @@ Play's APK-size / dropped-device warnings before, so verify **before** committin
   filter), and any LiteRT load failure self-corrects to llama.cpp via the cached verdict.
 - **Model gating.** Only ship **ungated** `.litertlm` models (the catalog uses Qwen2.5-1.5B,
   Apache-2.0) — gated models (e.g. Gemma) 401 on auto-download.
+
+### New for the speech/vision release
+
+- **Much of the UI is unverified on device.** whisper.cpp and LFM2-Audio have measurements
+  behind them (0.28x realtime and 25.1s respectively). The Playground redesign, spoken replies,
+  the level meter, markdown rendering, the icon set and the animated splash **compile and
+  nothing more**. Install the *release* build and exercise every Speech button before
+  submitting — a Play rollback costs another review cycle.
+- **APK size gate is now tighter than §3 assumed.** That section was written when LiteRT was the
+  only thing inflating arm64. The base APK now also carries mtmd (vision) and whisper.cpp.
+  Re-check the arm64 download size; the dynamic-feature escape hatch for LiteRT is still the
+  fallback.
+- **Ultravox is a trap for low-RAM devices.** Measured >960s for one utterance on an 8 GB phone
+  and never completed — its encoder pads every clip to a fixed 30-second window. It's gated at
+  `minRamMb = 8192` and the loader prefers the smallest installed projector, but consider
+  removing it from the shipped catalog entirely: LFM2-Audio does the same job ~38x faster.
+- **Spoken replies ship OFF.** They use the device TTS engine, which may fetch voice data —
+  the one path that can touch the network. Don't let store copy claim unqualified "fully
+  offline" while it exists.
+- **whisper.cpp is a submodule now.** CI/fresh clones need
+  `git submodule update --init --recursive`, or CMake silently disables speech-to-text and the
+  build still succeeds — a release APK with no transcription and no error.
 
 ## 7. Post-release
 
