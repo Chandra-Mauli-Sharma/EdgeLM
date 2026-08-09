@@ -26,11 +26,17 @@
         <circle cx="330" cy="250" r="22" fill="#0B0E10" />
       </svg>
       <div class="wordmark">
-        <span class="name">EdgeLM<em> Hub</em></span>
-        <span class="tag">on-device AI runtime</span>
+        <span class="name">Edge<b>LM</b><i></i><em>Hub</em></span>
+        <span class="tag">The Android AI runtime</span>
       </div>
     </div>
     <div class="spacer"></div>
+    <!-- Active pull, visible from any tab. A 2.1 GB download otherwise disappears the
+         moment you leave the Models table. -->
+    <button class="gdl" id="globalDl" style="display:none" title="Go to Models">
+      <span class="gdl-bar"><span id="gdlFill"></span></span>
+      <span class="gdl-txt" id="gdlText"></span>
+    </button>
     <span class="status-pill"><span class="dot" id="statusDot"></span><span id="statusText">connecting…</span></span>
     <div class="target">
       <input class="target-input" id="targetHost" value="127.0.0.1" title="Hub host" />
@@ -44,35 +50,44 @@
   <div class="accent-bar"></div>
 
   <div class="body">
-    <nav class="nav">
+    <nav class="nav" role="tablist" aria-label="Console sections">
       <div class="nav-label">Console</div>
-      <button data-tab="models" class="active">
+      <button data-tab="models" class="active" role="tab" aria-selected="true" aria-controls="tab-models" title="Models  (Ctrl+1)">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
         <span>Models</span>
       </button>
-      <button data-tab="monitor">
+      <button data-tab="monitor" role="tab" aria-selected="false" aria-controls="tab-monitor" title="Monitor  (Ctrl+2)">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
         <span>Monitor</span>
       </button>
-      <button data-tab="playground">
+      <button data-tab="playground" role="tab" aria-selected="false" aria-controls="tab-playground" title="Playground  (Ctrl+3)">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         <span>Playground</span>
       </button>
-      <button data-tab="firewall">
+      <button data-tab="firewall" role="tab" aria-selected="false" aria-controls="tab-firewall" title="Firewall  (Ctrl+4)">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
         <span>Firewall</span>
       </button>
-      <button data-tab="tools">
+      <button data-tab="tools" role="tab" aria-selected="false" aria-controls="tab-tools" title="Tools  (Ctrl+5)">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0V8ZM12 17v5"/></svg>
         <span>Tools</span>
       </button>
-      <button data-tab="knowledge">
+      <button data-tab="knowledge" role="tab" aria-selected="false" aria-controls="tab-knowledge" title="Knowledge  (Ctrl+6)">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-4.4 0-8 1.3-8 3s3.6 3 8 3 8-1.3 8-3-3.6-3-8-3ZM4 6v5c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 11v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5"/></svg>
         <span>Knowledge</span>
       </button>
+      <button data-tab="logs" role="tab" aria-selected="false" aria-controls="tab-logs" title="Logs  (Ctrl+7)">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16M4 9h10M4 14h16M4 19h7"/></svg>
+        <span>Logs</span>
+      </button>
+      <div class="pill-row">
+        <span class="pill">◱ On-device</span>
+        <span class="pill">🔒 Private</span>
+        <span class="pill">◈ MCP + Tools</span>
+      </div>
       <div class="nav-foot">
         <span class="ghost-mini"></span>
-        <span>Shared runtime · one copy in RAM</span>
+        <span>Shared runtime · one copy in RAM<br /><kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>6</kbd> to switch</span>
       </div>
     </nav>
 
@@ -80,15 +95,18 @@
       <!-- ===== MODELS ===== -->
       <section class="tab active" id="tab-models">
         <div class="tab-head">
-          <div><h2 class="tab-title">Models</h2>
+          <div><div class="kicker">01 — Catalog</div><h2 class="tab-title">Run <span class="g">any model</span></h2>
           <p class="tab-sub">Hub catalog — resolve, verify (SHA-256), pull, pin &amp; activate, package-manager style.</p></div>
           <button class="btn sm ghost" id="btnRefreshModels">↻ Refresh</button>
         </div>
-        <div class="toolbar"><span class="muted" id="modelsSummary"></span></div>
+        <div class="toolbar">
+          <span class="seg" id="modelsFilter"></span>
+          <span class="muted" id="modelsSummary"></span>
+        </div>
         <div class="card pad0">
           <table>
             <thead><tr><th>Model</th><th>Family</th><th>Params</th><th>Size</th><th>Ver</th><th>State</th><th></th></tr></thead>
-            <tbody id="modelsBody"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody>
+            <tbody id="modelsBody"></tbody>
           </table>
         </div>
       </section>
@@ -96,7 +114,7 @@
       <!-- ===== MONITOR ===== -->
       <section class="tab" id="tab-monitor">
         <div class="tab-head">
-          <div><h2 class="tab-title">Monitor</h2>
+          <div><div class="kicker">02 — Runtime</div><h2 class="tab-title">What's <span class="g">warm</span> right now</h2>
           <p class="tab-sub">Live runtime state — health, resident (warm) models, throughput. Auto-refresh every 4s.</p></div>
           <div class="head-actions">
             <label class="chk"><input type="checkbox" id="autoPoll" checked /> Auto-refresh</label>
@@ -120,6 +138,25 @@
           </div>
         </div>
         <div class="card">
+          <h3>Benchmarks <span class="sub-note">same prompt, repeated — comparable across models</span></h3>
+          <div class="toolbar">
+            <button class="btn sm" id="btnBench">▶ Run 5×</button>
+            <button class="btn sm ghost" id="btnBenchClear">Clear results</button>
+            <span class="muted mono" id="benchStatus"></span>
+          </div>
+          <table>
+            <thead><tr>
+              <th data-sort="model">Model</th>
+              <th data-sort="runs">Runs</th>
+              <th data-sort="toks">tok/s</th>
+              <th data-sort="ttft">TTFT</th>
+              <th data-sort="ts">Last run</th>
+            </tr></thead>
+            <tbody id="benchBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
           <h3>Device &amp; accelerators</h3>
           <div id="deviceInfo" class="empty">—</div>
         </div>
@@ -128,8 +165,12 @@
       <!-- ===== PLAYGROUND ===== -->
       <section class="tab" id="tab-playground">
         <div class="tab-head">
-          <div><h2 class="tab-title">Playground</h2>
-          <p class="tab-sub">Talk to the shared runtime — streaming chat, the tool-using agent loop, and vision captioning.</p></div>
+          <div><div class="kicker">03 — Playground</div><h2 class="tab-title">Chat, see, <span class="g">and listen</span></h2>
+          <p class="tab-sub">Talk to the shared runtime — streaming chat, the tool-using agent loop, image captioning, and speech. Drag an image or audio file anywhere here.</p></div>
+          <div class="head-actions">
+            <span class="muted mono" id="pgTurns"></span>
+            <button class="btn sm ghost" id="btnNewChat">New chat</button>
+          </div>
         </div>
         <div class="seg" id="pgModeSeg">
           <button class="seg-btn active" data-mode="chat">Chat</button>
@@ -146,14 +187,22 @@
             <label class="chk"><input type="checkbox" id="flagEgress" /> allow_egress</label>
             <label class="chk"><input type="checkbox" id="flagTaint" /> allow_tainted_egress</label>
           </span>
-          <span id="visionPick" style="display:none"><button class="btn sm ghost" id="btnPickImage">Choose image…</button> <span class="muted" id="imgName"></span></span>
-          <span id="speechPick" style="display:none"><button class="btn sm ghost" id="btnPickAudio">Choose audio…</button> <button class="btn sm ghost" id="btnRecord"><span class="rec-dot"></span>Record</button> <span class="muted" id="audioName"></span></span>
+          <span id="visionPick" style="display:none"><button class="btn sm ghost" id="btnPickImage">Choose image…</button> <img id="imgPreview" alt="" style="display:none;height:28px;width:28px;object-fit:cover;border-radius:5px;vertical-align:middle;margin:0 6px" /> <span class="muted" id="imgName"></span></span>
+          <span id="speechPick" style="display:none"><button class="btn sm ghost" id="btnPickAudio">Choose audio…</button> <button class="btn sm ghost" id="btnRecord"><span class="rec-dot"></span>Record</button> <button class="btn sm ghost" id="btnLive" title="Caption continuously — text appears each time you pause"><span class="rec-dot"></span>Live captions</button> <button class="btn sm ghost" id="btnAskVoice" title="Speak a question — transcribed, then answered by the chat model"><span class="rec-dot"></span>🎤 Ask by voice</button> <button class="btn sm ghost" id="btnAskDirect" title="Speak a question — answered by the speech model itself"><span class="rec-dot"></span>⚡ Ask Ultravox</button> <span class="muted" id="audioName"></span></span>
         </div>
+        <!-- Readiness hint: vision/speech need a multimodal model (LLM + mmproj) installed
+             AND an mtmd-enabled runtime. Shown only when something's actually missing. -->
+        <div id="pgNotice" class="notice" style="display:none"></div>
         <div class="composer">
           <textarea class="txt grow" id="pgPrompt" rows="2" placeholder="Ask something…  (Ctrl/⌘+Enter to send)"></textarea>
+          <button class="btn ghost icon" id="btnCurl" title="Copy this request as cURL" aria-label="Copy as cURL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
           <button class="btn ghost icon" id="btnTalk" title="Push to talk — speak, transcribe, send" aria-label="Push to talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg></button>
           <button class="btn primary" id="btnSend">Send</button>
         </div>
+        <!-- Chat keeps a real transcript so multi-turn context (and the runtime's session
+             KV reuse) is actually demonstrable from the desktop. Other modes are one-shot
+             and keep the plain output pane. -->
+        <div class="chatlog" id="pgChat"></div>
         <div class="output" id="pgOutput"><span class="empty">Output appears here.</span></div>
         <input type="file" id="imgFile" accept="image/*" style="display:none" />
         <input type="file" id="audioFile" accept="audio/*" style="display:none" />
@@ -162,7 +211,7 @@
       <!-- ===== FIREWALL ===== -->
       <section class="tab" id="tab-firewall">
         <div class="tab-head">
-          <div><h2 class="tab-title">Firewall &amp; Permissions</h2>
+          <div><div class="kicker">04 — Security</div><h2 class="tab-title">Privacy is <span class="g">architecture</span></h2>
           <p class="tab-sub">The data-flow firewall — remembered egress policy per destination, capability grants per app, and a deterministic self-test.</p></div>
         </div>
 
@@ -199,7 +248,7 @@
       <!-- ===== TOOLS ===== -->
       <section class="tab" id="tab-tools">
         <div class="tab-head">
-          <div><h2 class="tab-title">Tools</h2>
+          <div><div class="kicker">05 — Extensibility</div><h2 class="tab-title">Apps bring <span class="g">their own tools</span></h2>
           <p class="tab-sub">App-registered external tools (webhooks) the agent can call. This is what makes EdgeLM a platform — apps bring their own tools; the runtime brokers the call under the firewall.</p></div>
           <button class="btn sm ghost" id="btnRefreshTools">↻ Refresh</button>
         </div>
@@ -228,7 +277,7 @@
       <!-- ===== KNOWLEDGE ===== -->
       <section class="tab" id="tab-knowledge">
         <div class="tab-head">
-          <div><h2 class="tab-title">Knowledge</h2>
+          <div><div class="kicker">06 — Retrieval</div><h2 class="tab-title">Search that <span class="g">never leaves</span> the phone</h2>
           <p class="tab-sub">On-device embeddings, a local vector index, and retrieval-augmented answers — all running on the phone, no cloud. Requires the embedding model (<span class="mono">bge-small-en-v1.5</span>).</p></div>
           <button class="btn sm ghost" id="btnRefreshCols">↻ Refresh</button>
         </div>
@@ -261,6 +310,28 @@
           </div>
           <div class="output" id="kOutput"><span class="empty">Answers (grounded in your documents) and raw semantic matches appear here.</span></div>
         </div>
+      </section>
+      <!-- ===== LOGS ===== -->
+      <section class="tab" id="tab-logs">
+        <div class="tab-head">
+          <div><div class="kicker">07 — Diagnostics</div><h2 class="tab-title">Read the <span class="g">device log</span></h2>
+          <p class="tab-sub">Live <span class="mono">adb logcat</span>, filtered to EdgeLM's tags. This is where a model that won't load, a failed download, or an mtmd error actually explains itself.</p></div>
+          <div class="head-actions">
+            <label class="chk"><input type="checkbox" id="logFollow" checked /> Follow</label>
+            <button class="btn sm ghost" id="btnLogClear">Clear</button>
+            <button class="btn sm" id="btnLogToggle">▶ Start</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <span class="seg" id="logLevelSeg">
+            <button class="seg-btn active" data-lvl="all">All</button>
+            <button class="seg-btn" data-lvl="W">Warn+</button>
+            <button class="seg-btn" data-lvl="E">Errors</button>
+          </span>
+          <input class="txt grow" id="logFilter" placeholder="Filter lines… (plain text)" style="max-width:320px" />
+          <span class="muted mono" id="logCount"></span>
+        </div>
+        <div class="logview" id="logView"><div class="empty-state"><span class="es-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4h16M4 9h10M4 14h16M4 19h7"/></svg></span><b>Not streaming</b><span>Press Start to attach to <span class="mono">adb logcat</span>. Requires adb on your PATH and a connected device.</span></div></div>
       </section>
     </main>
   </div>
