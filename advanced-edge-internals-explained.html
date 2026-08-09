@@ -124,7 +124,30 @@
   <!-- K-QUANTS -->
   <h2 id="kquants"><span class="num">1.</span> Beyond Q4_0: K-quants &amp; mixed precision</h2>
   <p>Guide 1 explained <code>Q4_0</code>: chop weights into blocks, store each as a 4-bit integer with one shared scale. It's simple but blunt — every weight in a block is treated as equally important, and it uses just one scale.</p>
-  <p>Newer schemes do better. <span class="term">Q8_0</span> keeps 8 bits — bigger and more accurate, often used for the KV cache. But the clever family is the <span class="term">K-quants</span> (you'll see names like <code>Q4_K_M</code>, <code>Q5_K_M</code>, <code>Q6_K</code>).</p>
+
+  <h3>First, a cousin: Q4_0 vs Q4_1</h3>
+  <p>Before the K-quants, the simplest upgrade is <code>Q4_1</code>. Both are 4-bit and block-based; the difference is how each block's 16 levels are placed.</p>
+  <p><code>Q4_0</code> is <span class="term">symmetric</span>: it stores just a <b>scale</b> per block and assumes the weights are centred on zero, so <code>w ≈ q × scale</code> with a signed integer <code>q</code>. <code>Q4_1</code> is <span class="term">asymmetric</span>: it stores a scale <em>and</em> a <b>minimum (offset)</b>, so <code>w ≈ q × scale + min</code> with an unsigned <code>q</code>. That extra <code>min</code> lets the levels line up with a <em>lopsided</em> block instead of forcing them around zero — more accurate for skewed weights, at the cost of a bit more storage (~5 bits/weight vs ~4.5).</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Q4_0 places its levels symmetrically around zero; Q4_1 shifts them with an offset to fit lopsided data">
+      <text x="16" y="24" class="svg-sub"><tspan fill="#F5F7F6" font-weight="700">Q4_0</tspan> — symmetric, one scale, centred on 0:</text>
+      <line x1="40" y1="56" x2="600" y2="56" stroke="#252D33" stroke-width="2"/>
+      <g stroke="#9BFF3C" stroke-width="2">
+        <line x1="90" y1="49" x2="90" y2="63"/><line x1="150" y1="49" x2="150" y2="63"/><line x1="210" y1="49" x2="210" y2="63"/><line x1="270" y1="49" x2="270" y2="63"/><line x1="330" y1="49" x2="330" y2="63"/><line x1="390" y1="49" x2="390" y2="63"/><line x1="450" y1="49" x2="450" y2="63"/><line x1="510" y1="49" x2="510" y2="63"/><line x1="570" y1="49" x2="570" y2="63"/>
+      </g>
+      <line x1="330" y1="44" x2="330" y2="68" stroke="#2DE3FF" stroke-width="2"/><text x="330" y="84" text-anchor="middle" class="svg-sub" fill="#2DE3FF">0</text>
+      <text x="600" y="40" text-anchor="end" class="svg-sub">w = q × scale</text>
+      <text x="16" y="116" class="svg-sub"><tspan fill="#F5F7F6" font-weight="700">Q4_1</tspan> — asymmetric, scale + offset, shifted to fit the data:</text>
+      <line x1="40" y1="146" x2="600" y2="146" stroke="#252D33" stroke-width="2"/>
+      <g stroke="#9BFF3C" stroke-width="2">
+        <line x1="300" y1="139" x2="300" y2="153"/><line x1="336" y1="139" x2="336" y2="153"/><line x1="372" y1="139" x2="372" y2="153"/><line x1="408" y1="139" x2="408" y2="153"/><line x1="444" y1="139" x2="444" y2="153"/><line x1="480" y1="139" x2="480" y2="153"/><line x1="516" y1="139" x2="516" y2="153"/><line x1="552" y1="139" x2="552" y2="153"/><line x1="588" y1="139" x2="588" y2="153"/>
+      </g>
+      <line x1="300" y1="134" x2="300" y2="158" stroke="#F5D76E" stroke-width="2"/><text x="300" y="174" text-anchor="middle" class="svg-sub" fill="#F5D76E">min</text>
+      <text x="600" y="130" text-anchor="end" class="svg-sub">w = q × scale + min</text>
+    </svg>
+    <figcaption>Q4_0 spreads its levels around zero; Q4_1 adds an offset so the same 16 levels can hug a lopsided block.</figcaption>
+  </figure>
+  <p>Newer schemes do better still. <span class="term">Q8_0</span> keeps 8 bits — bigger and more accurate, often used for the KV cache. But the clever family is the <span class="term">K-quants</span> (you'll see names like <code>Q4_K_M</code>, <code>Q5_K_M</code>, <code>Q6_K</code>).</p>
   <h3>What K-quants do differently</h3>
   <p>Two upgrades. First, <b>sub-blocks with their own scales</b>: instead of one scale per big block, they add finer-grained scales (and offsets) so the rounding fits the local data much better. Second, <b>mixed precision</b>: not all weights matter equally, so the important ones get more bits and the rest get fewer. The <code>_M</code> ("medium") in <code>Q4_K_M</code> refers to which layers are bumped up.</p>
   <figure class="fig">

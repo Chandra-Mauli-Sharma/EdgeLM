@@ -302,6 +302,9 @@
   </figure>
   <div class="analogy"><b>Analogy:</b> Instead of writing every price as "$19.99, $20.01, $19.98…" you round the whole shelf to "about $20." You lose the pennies, but the list is far shorter and still basically right.</div>
   <p><b>Two payoffs:</b> the model now <b>fits</b> in the phone's memory, and because generation is memory-bound, reading 4× fewer bytes makes it roughly correspondingly <b>faster</b>. The cost — a hair of accuracy from the rounding — is usually barely noticeable.</p>
+
+  <p class="muted"><b>Go deeper (reference):</b> the exact quantization math — block scales and the <code>q = round(w / scale)</code> arithmetic, the per-block overhead (~4.5 bits/weight), symmetric vs asymmetric formats (<code>Q4_0</code> / <code>Q4_1</code> / <code>Q8_0</code>), outliers, and the smarter <span class="term">K-quants</span> — is covered in <a href="advanced-edge-internals-explained.html">guide 6 — Advanced Edge Internals</a>.</p>
+
   <div class="edge"><b>From the EdgeLM notes:</b> a math-speedup library (KleidiAI) gave ~0% gain on <code>Q4_0</code>. That's not a bug — since decode is memory-bound, making the <em>math</em> faster buys nothing. The golden rule in action.</div>
 
   <!-- KV CACHE -->
