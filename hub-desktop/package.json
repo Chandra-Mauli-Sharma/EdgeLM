@@ -9,15 +9,22 @@
   },
   "author": "EdgeLM",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Chandra-Mauli-Sharma/EdgeLM.git"
+  },
   "devDependencies": {
     "electron": "^31.0.0"
   },
   "build": {
     "appId": "ai.edgelm.hub",
     "productName": "EdgeLM Hub",
-    "files": ["main.js", "preload.js", "renderer/**"],
-    "win": { "target": "nsis" },
-    "mac": { "target": "dmg" },
-    "linux": { "target": "AppImage" }
+    "files": ["main.js", "preload.js", "renderer/**", "build/icon.png"],
+    "directories": { "buildResources": "build" },
+    "publish": [{ "provider": "github", "owner": "Chandra-Mauli-Sharma", "repo": "EdgeLM" }],
+    "artifactName": "EdgeLM-Hub-${version}-${os}-${arch}.${ext}",
+    "win": { "target": "nsis", "icon": "build/icon.png" },
+    "mac": { "target": "dmg", "icon": "build/icon.png", "category": "public.app-category.developer-tools" },
+    "linux": { "target": "AppImage", "icon": "build/icon.png", "category": "Development" }
   }
 }

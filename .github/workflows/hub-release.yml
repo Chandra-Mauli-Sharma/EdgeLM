@@ -1,0 +1,67 @@
+# Build EdgeLM Hub for all three desktop platforms and attach the installers to a GitHub
+# Release.
+#
+# Why CI rather than a local `npm run dist`: electron-builder can only produce a Windows
+# NSIS installer on Windows and a macOS DMG on macOS. Building locally gets you exactly one
+# platform — whichever machine you happen to be on.
+#
+# Triggered by a tag so Hub releases version independently of the Android runtime, which
+# ships through Play on its own schedule:
+#   git tag hub-v0.1.0 && git push origin hub-v0.1.0
+name: Hub desktop release
+
+on:
+  push:
+    tags: ["hub-v*"]
+  workflow_dispatch:      # lets you produce installers without cutting a tag
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false    # a macOS failure shouldn't discard a good Windows build
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: hub-desktop
+
+    steps:
+      - uses: actions/checkout@v4
+        # No submodules: the Hub is pure Electron and never touches llama.cpp or whisper.cpp.
+        # Cloning them here would add gigabytes to every job for nothing.
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: hub-desktop/package-lock.json
+
+      - run: npm ci
+
+      # Rasterise the icon in CI so a binary PNG never has to live in git. sharp reads SVG
+      # directly (librsvg) — no headless browser, unlike svgexport.
+      - name: Generate icon.png from the SVG master
+        run: |
+          npm i --no-save sharp
+          node -e "require('sharp')('build/icon.svg').resize(1024,1024).png().toFile('build/icon.png')"
+
+      - name: Build installers
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Skip macOS code signing: there's no Apple Developer cert in CI, and without this
+          # electron-builder fails rather than producing an unsigned build.
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npx electron-builder --publish ${{ startsWith(github.ref, 'refs/tags/') && 'always' || 'never' }}
+
+      # On a manual run there's no release to publish to, so keep the artifacts instead.
+      - name: Upload artifacts (manual runs)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: hub-${{ matrix.os }}
+          path: |
+            hub-desktop/dist/*.exe
+            hub-desktop/dist/*.dmg
+            hub-desktop/dist/*.AppImage
+          if-no-files-found: ignore

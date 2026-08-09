@@ -64,6 +64,10 @@ function createWindow() {
     minHeight: 600,
     backgroundColor: "#0B0E10",
     title: "EdgeLM Hub",
+    // Window/taskbar icon. On Windows the packaged .exe takes its icon from the .ico
+    // electron-builder generates, but this is what `npm start` and Linux use — without it
+    // you get the generic Electron atom, which is how an app looks unfinished.
+    icon: path.join(__dirname, "build", "icon.png"),
     // Hidden native bar + overlaid native controls. On macOS this yields traffic lights over
     // our own topbar, positioned to sit level with the wordmark.
     titleBarStyle: "hidden",
