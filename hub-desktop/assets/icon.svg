@@ -1,0 +1,51 @@
+<!-- EdgeLM Hub desktop icon — master source, 1024×1024.
+
+     Lives in assets/ rather than build/ on purpose: the repo-wide .gitignore has an
+     unanchored `build/` rule for Gradle outputs, which also swallowed hub-desktop/build/.
+     Git can't re-include a file whose parent directory is excluded, so the icon moved
+     instead of the ignore rule bending around it.
+
+     Unlike the Android launcher (an adaptive icon whose foreground floats on a system-drawn
+     background), a desktop icon is a single square asset that must carry its own background.
+     So: obsidian rounded square, matcha-gradient ghost, gloss highlight, single eye — the
+     same mark as the app and the splash, just plated.
+
+     CI rasterises this to assets/icon.png at 1024×1024; electron-builder derives .ico and
+     .icns from that single PNG. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- Same lime → green → cyan ramp as the app mark and the Hub's accent bar. -->
+    <linearGradient id="matcha" x1="200" y1="220" x2="840" y2="880" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#D4FF6E"/>
+      <stop offset="0.6" stop-color="#7CEB1E"/>
+      <stop offset="1" stop-color="#2DE3FF"/>
+    </linearGradient>
+    <radialGradient id="gloss" cx="380" cy="330" r="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <!-- A faint top-light on the plate stops the square reading as flat black at small sizes. -->
+    <linearGradient id="plate" x1="512" y1="0" x2="512" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#151A1D"/>
+      <stop offset="1" stop-color="#0B0E10"/>
+    </linearGradient>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="28" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- 22.4% corner radius matches the macOS squircle closely enough to sit correctly in a
+       Dock alongside native icons, and Windows simply ignores the rounding. -->
+  <rect width="1024" height="1024" rx="229" fill="url(#plate)"/>
+  <rect x="4" y="4" width="1016" height="1016" rx="225" fill="none"
+        stroke="#2E3941" stroke-width="8" stroke-opacity="0.55"/>
+
+  <!-- Ghost, scaled from the 512-space original and centred with breathing room: icon grids
+       expect the mark to occupy roughly 70% of the canvas, not fill it. -->
+  <g transform="translate(512 528) scale(1.34) translate(-256 -266)" filter="url(#lift)">
+    <path fill="url(#matcha)"
+          d="M256,80 C356,80 432,150 432,244 C432,300 404,340 404,372 C404,404 380,432 352,432 C330,432 320,414 300,414 C280,414 276,452 256,452 C236,452 232,414 212,414 C192,414 182,432 160,432 C132,432 108,404 108,372 C108,340 80,300 80,244 C80,150 156,80 256,80 Z"/>
+    <ellipse cx="196" cy="176" rx="104" ry="60" fill="url(#gloss)"/>
+    <circle cx="330" cy="250" r="22" fill="#0B0E10"/>
+  </g>
+</svg>

@@ -19,12 +19,12 @@
   "build": {
     "appId": "ai.edgelm.hub",
     "productName": "EdgeLM Hub",
-    "files": ["main.js", "preload.js", "renderer/**", "build/icon.png"],
-    "directories": { "buildResources": "build" },
+    "files": ["main.js", "preload.js", "renderer/**", "assets/icon.png"],
+    "directories": { "buildResources": "assets" },
     "publish": [{ "provider": "github", "owner": "Chandra-Mauli-Sharma", "repo": "EdgeLM" }],
     "artifactName": "EdgeLM-Hub-${version}-${os}-${arch}.${ext}",
-    "win": { "target": "nsis", "icon": "build/icon.png" },
-    "mac": { "target": "dmg", "icon": "build/icon.png", "category": "public.app-category.developer-tools" },
-    "linux": { "target": "AppImage", "icon": "build/icon.png", "category": "Development" }
+    "win": { "target": "nsis", "icon": "assets/icon.png" },
+    "mac": { "target": "dmg", "icon": "assets/icon.png", "category": "public.app-category.developer-tools" },
+    "linux": { "target": "AppImage", "icon": "assets/icon.png", "category": "Development" }
   }
 }

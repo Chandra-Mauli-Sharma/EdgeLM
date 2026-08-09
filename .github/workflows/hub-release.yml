@@ -41,10 +41,13 @@ jobs:
 
       # Rasterise the icon in CI so a binary PNG never has to live in git. sharp reads SVG
       # directly (librsvg) — no headless browser, unlike svgexport.
+      # Source lives in assets/, NOT build/: the repo-wide .gitignore has an unanchored
+      # `build/` rule for Gradle outputs, so anything under hub-desktop/build/ never reaches
+      # CI at all. That failed the first run with "Input file is missing".
       - name: Generate icon.png from the SVG master
         run: |
           npm i --no-save sharp
-          node -e "require('sharp')('build/icon.svg').resize(1024,1024).png().toFile('build/icon.png')"
+          node -e "require('sharp')('assets/icon.svg').resize(1024,1024).png().toFile('assets/icon.png')"
 
       - name: Build installers
         env:
