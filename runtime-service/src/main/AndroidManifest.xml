@@ -15,6 +15,23 @@
          large transfer survives the app closing / process death. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
+    <!-- Live captions in the Playground. Requested at runtime, only while that screen is
+         open, and released in onStop. Audio never leaves the device: the PCM goes over a
+         local pipe to the runtime's own process. Optional feature so the app still installs
+         on hardware without a mic. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- Spoken replies use the PLATFORM TextToSpeech engine (not an EdgeLM model). Since
+         Android 11's package visibility rules, an app can't see the TTS service without
+         declaring this query — without it TextToSpeech silently reports "unavailable" and
+         replies are just quiet, with no error to explain why. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <!-- The gate to the shared runtime. Any app that wants to bind EdgeLM must
          declare this permission; it's enforced by the OS on the service below.
          The EdgeLM SDK declares it for consumers automatically (manifest merge),

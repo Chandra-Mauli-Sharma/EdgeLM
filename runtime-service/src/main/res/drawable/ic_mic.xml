@@ -1,0 +1,14 @@
+<!-- Microphone. Stroke-based line icon, 24 viewport / 1.8 stroke / round caps — the same
+     construction as the Hub's nav icons, so the two surfaces read as one product.
+     Tinted at the use site via compoundDrawableTintList; the fill here is a placeholder. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp" android:height="18dp"
+    android:viewportWidth="24" android:viewportHeight="24"
+    android:tint="#FFFFFF">
+    <path android:pathData="M12,2 a3,3 0 0 0 -3,3 v6 a3,3 0 0 0 6,0 V5 a3,3 0 0 0 -3,-3 Z"
+        android:strokeColor="#FFFFFF" android:strokeWidth="1.8"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M5,10 v1 a7,7 0 0 0 14,0 v-1 M12,19 v3"
+        android:strokeColor="#FFFFFF" android:strokeWidth="1.8"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

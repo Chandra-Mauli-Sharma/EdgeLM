@@ -1,0 +1,9 @@
+<!-- Stop: a filled rounded square. Solid, because stopping should look decisive next to
+     the outlined "start" states. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp" android:height="18dp"
+    android:viewportWidth="24" android:viewportHeight="24"
+    android:tint="#FFFFFF">
+    <path android:pathData="M7,7 h10 a1,1 0 0 1 1,1 v8 a1,1 0 0 1 -1,1 h-10 a1,1 0 0 1 -1,-1 v-8 a1,1 0 0 1 1,-1 Z"
+        android:fillColor="#FFFFFF" />
+</vector>

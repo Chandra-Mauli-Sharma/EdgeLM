@@ -1,0 +1,10 @@
+<!-- Waveform — the speech-LLM route (audio in, answer out). Bars rather than a bolt: this
+     is about hearing sound, and the same motif appears in the live level meter. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp" android:height="18dp"
+    android:viewportWidth="24" android:viewportHeight="24"
+    android:tint="#FFFFFF">
+    <path android:pathData="M3,11 v2 M7,8 v8 M11,4 v16 M15,7 v10 M19,10 v4"
+        android:strokeColor="#FFFFFF" android:strokeWidth="1.8"
+        android:strokeLineCap="round" />
+</vector>

@@ -19,6 +19,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -69,9 +70,14 @@ class RuntimeActivity : ComponentActivity() {
     // Download state, sourced from WorkManager's observed WorkInfo.
     private var activeDownloadId: String? = null
     private var dlPct = -1; private var dlRead = 0L; private var dlTotal = 0L
+    // Which of a multimodal model's two artifacts is transferring.
+    private var dlPhase = DownloadWorker.PHASE_MODEL
 
     private var simpleMode = true                // plain, recommended-first view (default)
     private var showAllSimple = false            // "Show all models" expander in simple mode
+    // Which catalog kind the picker is showing. Chat by default — it's what most people
+    // came for — but vision/speech/search are one tap away rather than hidden entirely.
+    private var kindFilter = "chat"
     private var onboardingLaunched = false
 
     private var calibratedModel: String? = null  // model id the engine probe last ran for
@@ -108,7 +114,10 @@ class RuntimeActivity : ComponentActivity() {
         // instead of flashing past.
         val splashStart = SystemClock.uptimeMillis()
         val splash = installSplashScreen()
-        splash.setKeepOnScreenCondition { SystemClock.uptimeMillis() - splashStart < 850L }
+        // Hold long enough for the icon animation to finish (float ~860 ms, blink ends
+        // ~750 ms). Cutting away mid-blink looks like a dropped frame, not a transition —
+        // keep this >= windowSplashScreenAnimationDuration in themes.xml.
+        splash.setKeepOnScreenCondition { SystemClock.uptimeMillis() - splashStart < 900L }
         splash.setOnExitAnimationListener { provider ->
             // Animate the whole splash view, not provider.iconView: on some launch
             // paths (e.g. from a notification) the library's iconView is null and
@@ -249,6 +258,8 @@ class RuntimeActivity : ComponentActivity() {
                 dlPct = info.progress.getInt(DownloadWorker.KEY_PCT, -1)
                 dlRead = info.progress.getLong(DownloadWorker.KEY_READ, 0)
                 dlTotal = info.progress.getLong(DownloadWorker.KEY_TOTAL, 0)
+                dlPhase = info.progress.getString(DownloadWorker.KEY_PHASE)
+                    ?: DownloadWorker.PHASE_MODEL
             }
             WorkInfo.State.SUCCEEDED -> { activeDownloadId = null; lastFinishedId = id }
             WorkInfo.State.FAILED -> {
@@ -259,10 +270,11 @@ class RuntimeActivity : ComponentActivity() {
         }
         // stash a result message for the finished card
         finishedMsg = when (info?.state) {
-            WorkInfo.State.SUCCEEDED -> "Installed & active ✓"
+            WorkInfo.State.SUCCEEDED -> "Installed ✓"
             WorkInfo.State.CANCELLED -> "Download cancelled"
+            // The worker's message already explains what to do; don't bury it behind a prefix.
             WorkInfo.State.FAILED ->
-                "Download failed: " + (info.outputData.getString(DownloadWorker.KEY_ERROR) ?: "error")
+                info.outputData.getString(DownloadWorker.KEY_ERROR) ?: "Download failed"
             else -> finishedMsg
         }
         refresh()
@@ -284,9 +296,20 @@ class RuntimeActivity : ComponentActivity() {
     private fun renderModels() {
         listContainer.removeAllViews()
         rows.clear()
+
+        // Category filter. Only kinds that actually have a showable model on this device get a
+        // chip, so the row doesn't advertise a category that would come up empty.
+        val available = ModelCatalog.availableKinds(this)
+        if (kindFilter !in available) kindFilter = available.firstOrNull() ?: "chat"
+        if (available.size > 1) listContainer.addView(categoryChips(available))
+
         // Hide LiteRT-only models on devices where the GPU backend was probed and failed.
-        val visible = ModelCatalog.visibleModels(this)
-        if (simpleMode) {
+        val visible = ModelCatalog.visibleModels(this, kindFilter)
+
+        // The recommended-first flow is a *chat* idea (it ranks by RAM budget for a chat
+        // model). For vision/speech/search there's typically one sensible option, so just
+        // list them rather than crowning one.
+        if (simpleMode && kindFilter == "chat") {
             val recommended = ModelCatalog.recommendedFor(deviceRamMb)
             val ctx = this
             val shown = buildList {
@@ -309,7 +332,41 @@ class RuntimeActivity : ComponentActivity() {
                 })
             }
         } else {
-            visible.forEach { listContainer.addView(modelCard(it, simple = false, recommended = false)) }
+            visible.forEach { listContainer.addView(modelCard(it, simple = simpleMode, recommended = false)) }
+            if (visible.isEmpty()) {
+                listContainer.addView(label("Nothing available in this category yet.", 13f, steel, false)
+                    .apply { setPadding(dp(4), dp(16), dp(4), dp(8)) })
+            }
+        }
+    }
+
+    /** Horizontally scrollable category chips (Chat · Images · Speech · Search). */
+    private fun categoryChips(available: List<String>): View {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        available.forEach { k ->
+            val selected = k == kindFilter
+            row.addView(TextView(this).apply {
+                text = if (simpleMode) ModelCatalog.categoryLabel(k) else ModelCatalog.kindLabel(k)
+                textSize = 13f
+                setTypeface(typeface, if (selected) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(if (selected) Color.parseColor("#0B0E10") else fog)
+                setPadding(dp(15), dp(8), dp(15), dp(8))
+                background = if (selected) pillBg() else ghostBg()
+                layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+                    .apply { marginEnd = dp(8) }
+                setOnClickListener {
+                    if (kindFilter == k) return@setOnClickListener
+                    kindFilter = k
+                    showAllSimple = false
+                    renderModels(); refresh()
+                }
+            })
+        }
+        return HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+                .apply { topMargin = dp(4); bottomMargin = dp(4) }
         }
     }
 
@@ -340,7 +397,7 @@ class RuntimeActivity : ComponentActivity() {
         if (simple) {
             // Plain language only: friendly speed word + download size, then a
             // jargon-free one-liner. No model names, params, context, or RAM figures.
-            card.addView(label("${ModelCatalog.hintFor(spec)}  ·  ${fmtMb(spec.sizeMb)} to download",
+            card.addView(label("${ModelCatalog.hintFor(spec)}  ·  ${fmtMb(ModelCatalog.totalSizeMb(spec))} to download",
                 12.5f, steel, false).apply { setPadding(0, dp(7), 0, 0) })
             if (deviceRamMb in 1 until spec.minRamMb) {
                 card.addView(label("⚠ May be too big for this phone.", 12f, amber, false)
@@ -348,8 +405,11 @@ class RuntimeActivity : ComponentActivity() {
             }
             card.addView(label(spec.simpleTagline, 13f, fog, false).apply { setPadding(0, dp(8), 0, dp(2)) })
         } else {
+            val sizeText = if (ModelCatalog.needsProjector(spec))
+                "${fmtMb(ModelCatalog.totalSizeMb(spec))} (model + projector)"
+            else fmtMb(spec.sizeMb)
             card.addView(label(
-                "${fmtMb(spec.sizeMb)}  ·  ${spec.ctx} context  ·  ${spec.license}  ·  needs ~${gbFromMb(spec.minRamMb)} GB RAM",
+                "$sizeText  ·  ${spec.ctx} context  ·  ${spec.license}  ·  needs ~${gbFromMb(spec.minRamMb)} GB RAM",
                 12f, steel, false).apply { setPadding(0, dp(7), 0, 0) })
             if (deviceRamMb in 1 until spec.minRamMb) {
                 card.addView(label("⚠ May exceed this device's RAM — could fail to load.", 12f, amber, false)
@@ -358,6 +418,13 @@ class RuntimeActivity : ComponentActivity() {
             card.addView(label(spec.blurb, 13f, fog, false).apply { setPadding(0, dp(8), 0, dp(2)) })
             card.addView(label("Best for: ${spec.useCase}", 12.5f, Color.parseColor("#9DBE7A"), false)
                 .apply { setPadding(0, dp(6), 0, dp(2)); setTypeface(typeface, Typeface.ITALIC) })
+        }
+
+        // How a non-chat model is actually used — otherwise an installed vision model looks
+        // inert, with no button to press and no explanation of what it's for.
+        ModelCatalog.usageHint(spec.kind)?.let {
+            card.addView(label(it, 12f, Color.parseColor("#9DBE7A"), false)
+                .apply { setPadding(0, dp(8), 0, dp(2)) })
         }
 
         // Buttons row
@@ -478,7 +545,13 @@ class RuntimeActivity : ComponentActivity() {
                 row.progressText.visibility = View.VISIBLE
                 if (dlPct >= 0) {
                     row.progress.isIndeterminate = false; row.progress.progress = dlPct
-                    row.progressText.text = "Downloading… $dlPct%   (${fmtMb((dlRead / 1_048_576).toInt())} / ${fmtMb((dlTotal / 1_048_576).toInt())})"
+                    // Name the artifact when there are two, so 100%-then-0% reads as progress
+                    // rather than a restart, and a long second leg isn't mistaken for a hang.
+                    val what = if (ModelCatalog.needsProjector(spec))
+                        if (dlPhase == DownloadWorker.PHASE_PROJECTOR) "Projector (2 of 2)" else "Model (1 of 2)"
+                    else "Downloading…"
+                    row.progressText.text =
+                        "$what  $dlPct%   (${fmtMb((dlRead / 1_048_576).toInt())} / ${fmtMb((dlTotal / 1_048_576).toInt())})"
                 } else {
                     row.progress.isIndeterminate = true
                     row.progressText.text = "Starting download…"
@@ -510,6 +583,31 @@ class RuntimeActivity : ComponentActivity() {
                     row.secondaryBtn.visibility = View.VISIBLE
                     row.secondaryBtn.text = "Remove"
                 }
+                // Only chat models are "used" — vision/speech/embed load on demand for
+                // whichever app holds the capability, so there is nothing to activate. An
+                // enabled "Use this model" here would swap the chat model for one that
+                // can't chat, so it's deliberately absent rather than disabled-with-a-shrug.
+                // Present but unusable: the LLM landed and the projector didn't. Offer the
+                // download again rather than a reassuring "Installed" on something that
+                // will fail the moment an app asks for it.
+                installed && !ModelStore.isReady(this, spec) -> {
+                    row.actionBtn.text = "Finish download"
+                    row.actionBtn.background = pillBg()
+                    row.actionBtn.setTextColor(Color.parseColor("#0B0E10"))
+                    row.actionBtn.isEnabled = !busyElsewhere
+                    row.secondaryBtn.visibility = View.VISIBLE
+                    row.secondaryBtn.text = "Remove"
+                    row.progressText.visibility = View.VISIBLE
+                    row.progressText.text = "Projector missing — this model can't load yet."
+                }
+                installed && !ModelCatalog.isActivatable(spec) -> {
+                    row.actionBtn.text = "Installed ✓"
+                    row.actionBtn.background = ghostBg()
+                    row.actionBtn.setTextColor(steel)
+                    row.actionBtn.isEnabled = false
+                    row.secondaryBtn.visibility = View.VISIBLE
+                    row.secondaryBtn.text = "Remove"
+                }
                 installed -> {
                     row.actionBtn.text = if (simpleMode) "Use this one" else "Use this model"
                     row.actionBtn.background = ghostGreenBg()
@@ -519,7 +617,10 @@ class RuntimeActivity : ComponentActivity() {
                     row.secondaryBtn.text = "Remove"
                 }
                 else -> {
-                    row.actionBtn.text = if (simpleMode) "Download" else "Download  ·  ${fmtMb(spec.sizeMb)}"
+                    // Multimodal models are two artifacts; quoting only the LLM's size would
+                    // understate a vision download by well over a gigabyte.
+                    row.actionBtn.text =
+                        if (simpleMode) "Download" else "Download  ·  ${fmtMb(ModelCatalog.totalSizeMb(spec))}"
                     row.actionBtn.background = pillBg()
                     row.actionBtn.setTextColor(Color.parseColor("#0B0E10"))
                     row.actionBtn.isEnabled = !busyElsewhere
@@ -540,7 +641,12 @@ class RuntimeActivity : ComponentActivity() {
 
     private fun onActionClick(spec: ModelSpec) {
         if (activeDownloadId != null) return   // one download at a time
-        if (ModelStore.isInstalled(this, spec.id)) {
+        // "Installed" isn't enough for a multimodal model — if the projector is missing the
+        // button says "Finish download", so fall through to the download path.
+        if (ModelStore.isReady(this, spec)) {
+            // Non-chat kinds are never "activated" — guard here as well as in the UI so a
+            // stale card can't make a vision model the chat model.
+            if (!ModelCatalog.isActivatable(spec)) return
             if (ModelStore.activeId(this) == spec.id) return // already active
             ModelStore.setActive(this, spec.id)
             lastFinishedId = null

@@ -1,6 +1,10 @@
 <!-- EdgeLM splash mark — matches the official Goo Drip icon exactly:
      matcha-gradient body, gloss highlight, single eye. Inset via a larger
-     viewport so it sits inside the circular splash mask on Android 12+. -->
+     viewport so it sits inside the circular splash mask on Android 12+.
+
+     Groups are NAMED because splash_ghost_anim.xml targets them: "float" bobs the
+     whole mark, "eye" blinks. Renaming either will silently break the animation —
+     an AVD target that matches nothing simply does nothing. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="288dp"
@@ -9,13 +13,20 @@
     android:viewportHeight="720">
     <!-- Larger viewport => more padding, so the mark stays fully inside the
          circular splash mask (no clipped shoulders). Centered: ghost bbox center
-         (256,266) mapped to viewport center (360,360). -->
+         (256,266) mapped to viewport center (360,360).
+         pivot = the ghost's own centre, so any scale grows from the middle rather
+         than from the viewport origin. -->
     <group
+        android:name="float"
         android:translateX="104"
-        android:translateY="94">
+        android:translateY="94"
+        android:pivotX="256"
+        android:pivotY="266">
 
         <!-- body: matcha gradient (lime -> green -> cyan) -->
-        <path android:pathData="M256,80 C356,80 432,150 432,244 C432,300 404,340 404,372 C404,404 380,432 352,432 C330,432 320,414 300,414 C280,414 276,452 256,452 C236,452 232,414 212,414 C192,414 182,432 160,432 C132,432 108,404 108,372 C108,340 80,300 80,244 C80,150 156,80 256,80 Z">
+        <path
+            android:name="body"
+            android:pathData="M256,80 C356,80 432,150 432,244 C432,300 404,340 404,372 C404,404 380,432 352,432 C330,432 320,414 300,414 C280,414 276,452 256,452 C236,452 232,414 212,414 C192,414 182,432 160,432 C132,432 108,404 108,372 C108,340 80,300 80,244 C80,150 156,80 256,80 Z">
             <aapt:attr name="android:fillColor">
                 <gradient
                     android:type="linear"
@@ -29,7 +40,9 @@
         </path>
 
         <!-- gloss highlight (soft white) -->
-        <path android:pathData="M92,176 a104,60 0 1,0 208,0 a104,60 0 1,0 -208,0 Z">
+        <path
+            android:name="gloss"
+            android:pathData="M92,176 a104,60 0 1,0 208,0 a104,60 0 1,0 -208,0 Z">
             <aapt:attr name="android:fillColor">
                 <gradient
                     android:type="radial"
@@ -41,9 +54,17 @@
             </aapt:attr>
         </path>
 
-        <!-- single eye -->
-        <path
-            android:fillColor="#0B0E10"
-            android:pathData="M308,250 a22,22 0 1,0 44,0 a22,22 0 1,0 -44,0 Z" />
+        <!-- single eye, in its own group so it can be squashed to blink.
+             pivot = the eye's centre, so it closes toward the middle like a lid
+             rather than shrinking upward. -->
+        <group
+            android:name="eye"
+            android:pivotX="330"
+            android:pivotY="250">
+            <path
+                android:name="pupil"
+                android:fillColor="#0B0E10"
+                android:pathData="M308,250 a22,22 0 1,0 44,0 a22,22 0 1,0 -44,0 Z" />
+        </group>
     </group>
 </vector>

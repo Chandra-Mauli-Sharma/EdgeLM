@@ -62,6 +62,7 @@ class PermissionConsentActivity : Activity() {
         CapabilityBroker.Capability.BACKGROUND_INFERENCE ->
             "run AI in the background (while you're not using the app). This uses battery and compute even when the app isn't open."
         CapabilityBroker.Capability.VISION -> "analyse images with on-device AI"
+        CapabilityBroker.Capability.AUDIO -> "listen to audio and transcribe it with on-device AI"
         CapabilityBroker.Capability.EMBED -> "create on-device embeddings of its data"
         CapabilityBroker.Capability.CHAT -> "use on-device AI chat"
     }

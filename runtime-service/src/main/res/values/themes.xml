@@ -5,10 +5,14 @@
          an equivalent. After the splash, the activity switches to postSplashScreenTheme. -->
     <style name="Theme.EdgeLM.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/obsidian</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_ghost</item>
-        <item name="windowSplashScreenAnimationDuration">500</item>
-        <!-- Wordmark at the bottom of the splash (Android 12+ shows this). -->
-        <item name="android:windowSplashScreenBrandingImage">@drawable/wordmark_edgelm</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_ghost_anim</item>
+        <!-- Must match the AVD's real runtime (~900 ms). The system uses this to know when
+             the icon animation is finished; too short and it cuts the blink off, too long
+             and the splash lingers on a mark that has stopped moving. -->
+        <item name="windowSplashScreenAnimationDuration">900</item>
+        <!-- No branding image: the mark alone carries the splash. (Android reserves a strip
+             at the bottom for windowSplashScreenBrandingImage; leaving it unset frees that
+             space and centres the composition on the ghost.) -->
         <item name="postSplashScreenTheme">@style/Theme.EdgeLM.Runtime</item>
     </style>
 
