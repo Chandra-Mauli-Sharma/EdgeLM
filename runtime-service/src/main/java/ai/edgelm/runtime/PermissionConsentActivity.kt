@@ -8,6 +8,8 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import ai.edgelm.service.CapabilityBroker
 
 /**
@@ -26,7 +28,10 @@ import ai.edgelm.service.CapabilityBroker
  * against the launch referrer where available; the dialog always shows the resolved
  * app's real label, so the user is consenting for a named, visible app.
  */
-class PermissionConsentActivity : Activity() {
+// ComponentActivity rather than Activity: it supplies onBackPressedDispatcher, which is the
+// only way to observe back once predictive back is on (targetSdk 36). It needs no AppCompat
+// theme, so the programmatic, brand-styled UI below is unaffected.
+class PermissionConsentActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_PACKAGE = "ai.edgelm.extra.PACKAGE"
@@ -37,6 +42,7 @@ class PermissionConsentActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installBackHandler()
 
         val broker = CapabilityBroker(applicationContext)
 
@@ -118,8 +124,20 @@ class PermissionConsentActivity : Activity() {
         }
     }
 
-    override fun onBackPressed() {
-        // Backing out is an implicit deny for this attempt (leaves grant UNSET).
-        setResult(RESULT_DENIED); super.onBackPressed()
+    /**
+     * Backing out is an implicit deny for this attempt (leaves the grant UNSET).
+     *
+     * Registered on the dispatcher rather than overriding onBackPressed(): from targetSdk 36
+     * predictive back is on by default and the legacy override is **never invoked**, so the
+     * activity would have finished without ever calling setResult — a consent screen silently
+     * returning "not denied" when the user backed out of it.
+     */
+    private fun installBackHandler() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                setResult(RESULT_DENIED)
+                finish()
+            }
+        })
     }
 }

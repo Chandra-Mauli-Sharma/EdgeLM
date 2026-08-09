@@ -16,14 +16,21 @@ val hasReleaseSigning = keystorePropsFile.exists()
 
 android {
     namespace = "ai.edgelm.runtime"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "ai.edgelm.runtime"   // the SDK binds to this package
         minSdk = 26
-        targetSdk = 35                         // Play requires API 35+ (Android 15)
-        versionCode = 15                       // set to (last uploaded to Play) + 1 before shipping
-        versionName = "0.1.15"
+        // Play requires the target to stay within one year of the latest release: from
+        // 31 Aug 2026 that means API 36 (Android 16) or updates are blocked.
+        // Behaviour changes that actually affect this app at 36:
+        //   - Predictive back is ON by default; the legacy onBackPressed() override is never
+        //     called. PermissionConsentActivity was relying on it to record a denial.
+        //   - Edge-to-edge can no longer be opted out of (already using enableEdgeToEdge()).
+        //   - 16 KB page alignment is required (already linked with max-page-size=16384).
+        targetSdk = 36
+        versionCode = 17                       // set to (last uploaded to Play) + 1 before shipping
+        versionName = "0.1.17"
 
         ndk {
             // arm64-v8a is the primary target; armeabi-v7a adds legacy 32-bit reach

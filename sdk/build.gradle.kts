@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "ai.edgelm.sdk"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         minSdk = 26
@@ -35,7 +35,10 @@ publishing {
         register<MavenPublication>("release") {
             groupId = "com.github.Chandra-Mauli-Sharma.EdgeLM"
             artifactId = "sdk"
-            version = "0.1.0"
+            // JitPack overrides this from the git tag, so this value only matters for local
+            // publishing. Bumped to 0.2.0 because the SDK gained caption/transcribe/
+            // liveTranscribe/askByVoice/recorder — 0.1.0 consumers have none of them.
+            version = "0.2.0"
             afterEvaluate { from(components["release"]) }
         }
     }

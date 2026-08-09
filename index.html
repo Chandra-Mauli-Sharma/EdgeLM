@@ -415,8 +415,11 @@
     <p class="lead">EdgeLM is a shared runtime — your app calls it instead of bundling and managing
     model weights. Add the SDK and stream tokens with an OpenAI-style API.</p>
     <div class="dev">
-      <pre><code><span class="com">// build.gradle</span>
-implementation(<span class="str">"ai.edgelm:sdk:0.1.0"</span>)
+      <pre><code><span class="com">// settings.gradle.kts — JitPack</span>
+maven { url = uri(<span class="str">"https://jitpack.io"</span>) }
+
+<span class="com">// app/build.gradle.kts</span>
+implementation(<span class="str">"com.github.Chandra-Mauli-Sharma.EdgeLM:sdk:0.2.0"</span>)
 
 <span class="com">// every capability is a cold Flow — collect to start,</span>
 <span class="com">// cancel the scope to stop. All on device.</span>

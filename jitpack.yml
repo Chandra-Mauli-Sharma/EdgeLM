@@ -4,7 +4,8 @@
 jdk:
   - openjdk17
 before_install:
-  # compileSdk 35 is recent; make sure the platform is present (best-effort).
-  - yes | sdkmanager "platforms;android-35" "build-tools;35.0.0" >/dev/null 2>&1 || true
+  # Must track compileSdk in contract/ and sdk/ build.gradle.kts, or the build fails on
+  # JitPack's image with a missing-platform error long before any of our code compiles.
+  - yes | sdkmanager "platforms;android-36" "build-tools;36.0.0" >/dev/null 2>&1 || true
 install:
   - ./gradlew :contract:publishReleasePublicationToMavenLocal :sdk:publishReleasePublicationToMavenLocal --no-daemon --stacktrace
