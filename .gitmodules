@@ -1,3 +1,6 @@
 [submodule "runtime-service/src/main/cpp/llama.cpp"]
 	path = runtime-service/src/main/cpp/llama.cpp
 	url = https://github.com/ggerganov/llama.cpp
+[submodule "runtime-service/src/main/cpp/whisper.cpp"]
+	path = runtime-service/src/main/cpp/whisper.cpp
+	url = https://github.com/ggml-org/whisper.cpp
