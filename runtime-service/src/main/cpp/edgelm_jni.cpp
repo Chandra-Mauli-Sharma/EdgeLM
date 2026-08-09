@@ -8,6 +8,9 @@
 #ifdef EDGELM_VISION
 #include "vision_runner.h"
 #endif
+#ifdef EDGELM_WHISPER
+#include "whisper_runner.h"
+#endif
 
 // JNI bindings for ai.edgelm.service.NativeBridge (a Kotlin `object`).
 //
@@ -260,6 +263,48 @@ JNIEXPORT void JNICALL
 Java_ai_edgelm_service_NativeBridge_unloadVisionModel(JNIEnv*, jobject, jlong handle) {
 #ifdef EDGELM_VISION
     edgelm::unload_vision_model(reinterpret_cast<edgelm::VisionModel*>(handle));
+#else
+    (void)handle;
+#endif
+}
+
+// ---- Speech-to-text (whisper.cpp) -------------------------------------------
+// Guarded; stubs when -DEDGELM_WHISPER is off so the Kotlin externals still link and
+// the service can simply see handle 0 and fall back to the mtmd path.
+
+JNIEXPORT jlong JNICALL
+Java_ai_edgelm_service_NativeBridge_loadAsrModel(JNIEnv* env, jobject, jstring jpath) {
+#ifdef EDGELM_WHISPER
+    std::string path = jstring_to_utf8(env, jpath);
+    return reinterpret_cast<jlong>(edgelm::load_whisper_model(path.c_str()));
+#else
+    (void)env; (void)jpath; return 0;
+#endif
+}
+
+JNIEXPORT jstring JNICALL
+Java_ai_edgelm_service_NativeBridge_asrTranscribe(JNIEnv* env, jobject,
+                                                  jlong handle, jbyteArray jpcm, jstring jlang) {
+#ifdef EDGELM_WHISPER
+    auto* m = reinterpret_cast<edgelm::WhisperModel*>(handle);
+    if (!m || !jpcm) return env->NewStringUTF("");
+    const jsize bytes = env->GetArrayLength(jpcm);
+    if (bytes < 2) return env->NewStringUTF("");
+    // The Kotlin side sends raw s16le PCM; reinterpret rather than copy sample by sample.
+    std::vector<int16_t> pcm((size_t)(bytes / 2));
+    env->GetByteArrayRegion(jpcm, 0, bytes & ~1, reinterpret_cast<jbyte*>(pcm.data()));
+    std::string lang = jstring_to_utf8(env, jlang);
+    std::string text = edgelm::whisper_transcribe(m, pcm.data(), (int) pcm.size(), lang.c_str());
+    return env->NewStringUTF(text.c_str());
+#else
+    (void)handle; (void)jpcm; (void)jlang; return env->NewStringUTF("");
+#endif
+}
+
+JNIEXPORT void JNICALL
+Java_ai_edgelm_service_NativeBridge_unloadAsrModel(JNIEnv*, jobject, jlong handle) {
+#ifdef EDGELM_WHISPER
+    edgelm::unload_whisper_model(reinterpret_cast<edgelm::WhisperModel*>(handle));
 #else
     (void)handle;
 #endif

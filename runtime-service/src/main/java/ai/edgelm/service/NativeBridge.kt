@@ -66,6 +66,22 @@ object NativeBridge {
 
     external fun unloadVisionModel(handle: Long)
 
+    // ---- Speech-to-text (whisper.cpp, -DEDGELM_WHISPER=ON) --------------------
+    //
+    // A second, purpose-built speech path. mtmd/Ultravox can transcribe, but its audio
+    // projector is 1.37 GB of f16 weights swept per encode — measured >960 s for one
+    // short utterance on a mid-range phone. whisper base.en q5_1 is ~57 MB. Ultravox
+    // keeps spoken Q&A (it hears delivery); whisper takes transcription.
+
+    /** Load a ggml whisper model (.bin). Returns a handle, or 0 if unavailable/not built. */
+    external fun loadAsrModel(path: String): Long
+
+    /** Transcribe raw 16 kHz mono s16le PCM (no WAV header). Blocking; call off-main.
+     *  [lang] is an ISO code or "auto"; English-only models ignore it. "" on failure. */
+    external fun asrTranscribe(handle: Long, pcm: ByteArray, lang: String): String
+
+    external fun unloadAsrModel(handle: Long)
+
     /** Called from C++ to deliver tokens and check for cancellation. */
     interface TokenSink {
         fun onChunk(text: String)
