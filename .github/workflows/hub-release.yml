@@ -15,6 +15,11 @@ on:
     tags: ["hub-v*"]
   workflow_dispatch:      # lets you produce installers without cutting a tag
 
+# GITHUB_TOKEN is read-only by default on new repos, which fails the release upload with
+# "403 Resource not accessible by integration". contents:write is the minimum that fixes it.
+permissions:
+  contents: write
+
 jobs:
   build:
     strategy:
@@ -49,15 +54,37 @@ jobs:
           npm i --no-save sharp
           node -e "require('sharp')('assets/icon.svg').resize(1024,1024).png().toFile('assets/icon.png')"
 
+      # --publish never, always. electron-builder derives its release tag from the
+      # package.json VERSION (v0.1.0), not from the tag that triggered the run (hub-v0.1.0) —
+      # so letting it publish would create a differently-named release, and the three matrix
+      # jobs would race to create it. The upload step below attaches to the real tag instead.
       - name: Build installers
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Skip macOS code signing: there's no Apple Developer cert in CI, and without this
-          # electron-builder fails rather than producing an unsigned build.
+          # No Apple Developer cert in CI; without this electron-builder fails on macOS
+          # rather than producing an unsigned build.
           CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: npx electron-builder --publish ${{ startsWith(github.ref, 'refs/tags/') && 'always' || 'never' }}
+        run: npx electron-builder --publish never
 
-      # On a manual run there's no release to publish to, so keep the artifacts instead.
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            hub-desktop/dist/*.exe
+            hub-desktop/dist/*.dmg
+            hub-desktop/dist/*.AppImage
+          fail_on_unmatched_files: false
+          body: |
+            EdgeLM Hub — desktop console for the on-device runtime.
+
+            Connects over `adb forward` to a phone running the EdgeLM Runtime app:
+            pull models, watch throughput, test chat/vision/speech, and read the device log.
+
+            **These builds are unsigned.** Windows SmartScreen will warn on first run
+            (More info → Run anyway). macOS will refuse until you right-click → Open, or
+            run `xattr -d com.apple.quarantine "EdgeLM Hub.app"`.
+
+      # Manual runs have no tag to attach to, so keep the installers as artifacts.
       - name: Upload artifacts (manual runs)
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: actions/upload-artifact@v4
