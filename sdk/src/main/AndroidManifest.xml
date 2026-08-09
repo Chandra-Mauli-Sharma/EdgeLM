@@ -23,8 +23,11 @@
       keeping the "one import, five minutes to first token" promise. Apps that use
       higher-risk capabilities declare those themselves:
         <uses-permission android:name="ai.edgelm.BACKGROUND_INFERENCE" />  (consent-gated)
-        <uses-permission android:name="ai.edgelm.VISION" />
+        <uses-permission android:name="ai.edgelm.VISION" />   (EdgeLM.caption)
+        <uses-permission android:name="ai.edgelm.AUDIO" />    (EdgeLM.transcribe)
         <uses-permission android:name="ai.edgelm.EMBED" />
+      VISION/AUDIO are grant-on-first-use like CHAT, but they are NOT merged in for you:
+      an app that never touches images or the mic shouldn't advertise that it might.
     -->
     <uses-permission android:name="ai.edgelm.CHAT" />
 </manifest>

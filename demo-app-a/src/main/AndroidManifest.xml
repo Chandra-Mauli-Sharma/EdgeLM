@@ -1,5 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      EdgeLM AI capabilities this app intends to use. USE_RUNTIME + CHAT are merged in
+      from the SDK's manifest; VISION and AUDIO are opt-in per app (declaring them is how
+      the app states, visibly and auditably, that it will look at images / listen to audio).
+      Both are grant-on-first-use, so no consent screen appears.
+    -->
+    <uses-permission android:name="ai.edgelm.VISION" />
+    <uses-permission android:name="ai.edgelm.AUDIO" />
+
+    <!-- Android's own mic permission — needed to capture the WAV we hand to EdgeLM.
+         Nothing leaves the device: the audio goes over a pipe to the local runtime. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
     <application
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
